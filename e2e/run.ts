@@ -1,30 +1,18 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { chromium, type Locator, type Page, type Route } from 'playwright';
+import { chromium, type Locator, type Page } from 'playwright';
+import type { browser } from 'wxt/browser';
 
-// Lets the script answer requests made by the extension's service worker.
-process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS = '1';
+/** Exists where the script evaluates code in the extension. */
+declare const chrome: typeof browser;
 
 const here = import.meta.dirname;
-const extension = path.join(here, '../.output/chrome-mv3');
 const shotsDir = process.env.SHOTS_DIR;
-
-const TRANSLATIONS: Record<string, object> = {
-	serendipity: {
-		sentences: [{ trans: '機緣巧合', orig: 'serendipity' }],
-		dict: [{ pos: 'noun', terms: ['機緣巧合', '意外發現', '巧合'] }],
-	},
-	meticulous: {
-		sentences: [{ trans: '一絲不苟', orig: 'meticulous' }],
-		dict: [{ pos: 'adjective', terms: ['一絲不苟', '細緻', '嚴謹'] }],
-	},
-	reluctant: { sentences: [{ trans: '不情願的', orig: 'reluctant' }] },
-	ephemeral: { sentences: [{ trans: '短暫的', orig: 'ephemeral' }] },
-};
 
 const server = createServer(async (request, response) => {
 	const isCss = request.url === '/hostile.css';
@@ -35,42 +23,63 @@ const server = createServer(async (request, response) => {
 await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 const articleUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
 
-const profile = await mkdtemp(path.join(tmpdir(), 'tsbird-e2e-'));
-const context = await chromium.launchPersistentContext(profile, {
+const temporary = await mkdtemp(path.join(tmpdir(), 'tsbird-e2e-'));
+// A copy, because some steps damage files of the extension.
+const extension = path.join(temporary, 'extension');
+await cp(path.join(here, '../.output/chrome-mv3'), extension, {
+	recursive: true,
+	mode: constants.COPYFILE_FICLONE,
+});
+const networkLog = path.join(temporary, 'network.json');
+const context = await chromium.launchPersistentContext(path.join(temporary, 'profile'), {
 	channel: 'chromium',
 	viewport: { width: 1000, height: 640 },
 	colorScheme: 'light',
 	args: [
 		`--disable-extensions-except=${extension}`,
 		`--load-extension=${extension}`,
-		// Makes a request that the stub misses fail instead of reaching Google.
-		'--host-resolver-rules=MAP translate.googleapis.com ~NOTFOUND',
+		`--log-net-log=${networkLog}`,
 	],
 });
-context.setDefaultTimeout(5_000);
+// The first translation loads the model.
+context.setDefaultTimeout(10_000);
+const background = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
 
-const requested: string[] = [];
-const answerNext: ((route: Route) => Promise<void>)[] = [];
-await context.route('https://translate.googleapis.com/**', async (route) => {
-	const text = new URL(route.request().url()).searchParams.get('q') ?? '';
-	requested.push(text);
-	const answer = answerNext.shift();
-	await (answer ? answer(route) : route.fulfill({ json: TRANSLATIONS[text] }));
-});
-
-const failed = (route: Route) => route.abort('internetdisconnected');
-const rateLimited = (route: Route) => route.fulfill({ status: 429, body: '' });
-
-/** Holds the next reply until the returned function is called. */
-function holdNextAnswer(): () => void {
-	let release = () => {};
-	const released = new Promise<void>((resolve) => (release = resolve));
-	answerNext.push(async (route) => {
-		await released;
-		const text = new URL(route.request().url()).searchParams.get('q') ?? '';
-		await route.fulfill({ json: TRANSLATIONS[text] });
+const isOffscreenOpen = () =>
+	background.evaluate(async () => {
+		const open = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
+		return open.length > 0;
 	});
-	return release;
+
+async function closeOffscreen() {
+	if (await isOffscreenOpen()) await background.evaluate(() => chrome.offscreen.closeDocument());
+}
+
+/** Damages a file and closes the document that may have read it. Returns how to repair the file. */
+async function breakAsset(name: string): Promise<() => Promise<void>> {
+	const file = path.join(extension, 'offline', name);
+	await rename(file, `${file}.good`);
+	await writeFile(file, 'broken');
+	await closeOffscreen();
+	return () => rename(`${file}.good`, file);
+}
+
+/** Holds the next real translation in the background until the returned function is called. */
+async function holdNextAnswer(): Promise<() => Promise<void>> {
+	await background.evaluate(() => {
+		const { runtime } = chrome;
+		const send = runtime.sendMessage;
+		const released = new Promise<void>((resolve) => {
+			Object.assign(globalThis, { releaseAnswer: resolve });
+		});
+		runtime.sendMessage = async (message: unknown) => {
+			runtime.sendMessage = send;
+			const answer = await Reflect.apply(send, runtime, [message]);
+			await released;
+			return answer;
+		};
+	});
+	return () => background.evaluate(() => (globalThis as any).releaseAnswer());
 }
 
 async function step(name: string, run: () => Promise<void>) {
@@ -111,7 +120,7 @@ try {
 	const inCard = (name: string) => card.getByRole('button', { name });
 	const select = (id: string) => article.locator(id).dblclick();
 
-	await step('selecting a word shows the toolbar and sends nothing', async () => {
+	await step('selecting a word shows the toolbar and starts nothing', async () => {
 		await select('#word');
 		await inToolbar('翻譯').hover();
 		await assertInViewport(toolbar);
@@ -121,41 +130,72 @@ try {
 		for (let tries = 0; tries < 30 && (await spoken()).length === 0; tries++) {
 			await article.waitForTimeout(100);
 		}
-		assert.deepEqual(await spoken(), [['serendipity', 'en-US', true]]);
-		assert.equal(await selectedText(article), 'serendipity');
-		assert.deepEqual(requested, []);
+		assert.deepEqual(await spoken(), [['conduct', 'en-US', true]]);
+		assert.equal(await selectedText(article), 'conduct');
+		assert.equal(await isOffscreenOpen(), false);
 	});
 
 	await step('a failed translation can be retried', async () => {
-		answerNext.push(failed);
+		const repair = await breakAsset('dictionary.json');
 		await inToolbar('翻譯').click();
-		await card.getByText('連不上翻譯服務').waitFor();
-		assert.equal(await selectedText(article), 'serendipity');
+		await card.getByText('離線翻譯沒有回應').waitFor();
+		assert.equal(await selectedText(article), 'conduct');
+		await shoot(article, 'error');
+		await repair();
 		await inCard('重試').click();
-		await card.getByText('機緣巧合', { exact: true }).waitFor();
-		await card.getByText('名詞').waitFor();
-		assert.deepEqual(requested, ['serendipity', 'serendipity']);
+		await card.locator('.translation').getByText('行為', { exact: true }).waitFor();
+		assert.match(await card.locator('.senses').innerText(), /及物動詞\s+.*(指揮|實施)/);
 		await assertInViewport(card);
-		await shoot(article, 'card-light');
+		await shoot(article, 'card-word');
 		await article.emulateMedia({ colorScheme: 'dark' });
-		await shoot(article, 'card-dark');
+		await shoot(article, 'card-word-dark');
 		await article.emulateMedia({ colorScheme: 'light' });
 	});
 
 	await step('the card saves the word and closes with Esc', async () => {
 		await inCard('加入字典').click();
 		await inCard('已加入').waitFor();
-		assert.equal(requested.length, 2);
 		await article.keyboard.press('Escape');
 		await card.waitFor({ state: 'detached' });
 	});
 
+	await step('an inflection finds its lemma', async () => {
+		await select('#inflection');
+		await inToolbar('翻譯').click();
+		await card.locator('.translation').getByText('跑', { exact: true }).waitFor();
+		await article.keyboard.press('Escape');
+	});
+
+	await step('a sentence is translated by the model, also after the model crashed', async () => {
+		const repair = await breakAsset('model.bin');
+		await article.locator('#sentence').click({ clickCount: 3 });
+		await inToolbar('翻譯').click();
+		await card.getByText('離線翻譯沒有回應').waitFor();
+		await repair();
+		await inCard('重試').click();
+		await card.locator('.translation').waitFor();
+		assert.match(await card.locator('.translation').innerText(), /\p{Script=Han}{4}/u);
+		assert.equal(await card.locator('.senses').count(), 0);
+		await assertInViewport(card);
+		await shoot(article, 'card-sentence');
+		await article.keyboard.press('Escape');
+	});
+
+	await step('text without a translation says what to do instead', async () => {
+		await select('#unknown');
+		await inToolbar('翻譯').click();
+		await card.getByText('請改選整個句子').waitFor();
+		assert.equal(await inCard('重試').count(), 0);
+		await shoot(article, 'error-no-translation');
+		await article.keyboard.press('Escape');
+	});
+
 	await step('the toolbar saves without opening the card', async () => {
-		const release = holdNextAnswer();
+		const release = await holdNextAnswer();
 		await select('#second');
 		await inToolbar('加入字典').click();
 		await inToolbar('加入中…').waitFor();
-		release();
+		await release();
 		await inToolbar('已加入').waitFor();
 		await toolbar.getByRole('status').getByText('已加入').waitFor();
 		assert.equal(await card.count(), 0);
@@ -166,7 +206,7 @@ try {
 	});
 
 	await step('a failed toolbar save opens the card, and retrying saves', async () => {
-		answerNext.push(rateLimited);
+		const repair = await breakAsset('dictionary.json');
 		await select('#third');
 		await toolbar.waitFor();
 		for (const name of ['翻譯', '朗讀', '加入字典']) {
@@ -175,32 +215,32 @@ try {
 		}
 		await shoot(article, 'toolbar-focus');
 		await article.keyboard.press('Enter');
-		await card.getByText('翻譯服務暫時限制了查詢次數').waitFor();
+		await card.getByText('離線翻譯沒有回應').waitFor();
+		await repair();
 		await inCard('重試').click();
 		await inCard('已加入').waitFor();
 		await article.keyboard.press('Escape');
 	});
 
 	await step('a late reply does not reach a newer card', async () => {
-		const release = holdNextAnswer();
+		const release = await holdNextAnswer();
 		await select('#word');
 		await inToolbar('翻譯').click();
 		await card.getByText('翻譯中…').waitFor();
 		await article.keyboard.press('Escape');
 		await select('#corner');
 		await inToolbar('翻譯').click();
-		await card.getByText('短暫的').waitFor();
-		const lateReply = article.context().waitForEvent('requestfinished');
-		release();
-		await lateReply;
+		const translation = card.locator('.translation');
+		await translation.getByText('朝生暮死的', { exact: true }).waitFor();
+		await release();
 		await article.waitForTimeout(200);
-		assert.equal(await card.getByText('機緣巧合').count(), 0);
+		assert.equal(await translation.innerText(), '朝生暮死的');
 		await assertInViewport(card);
 		await article.keyboard.press('Escape');
 	});
 
 	await step('text that is too long is explained and not sent', async () => {
-		const before = requested.length;
+		await closeOffscreen();
 		await article.locator('#long').evaluate((paragraph) => {
 			paragraph.textContent = 'word '.repeat(300);
 		});
@@ -209,7 +249,7 @@ try {
 		await card.getByText('太長了').waitFor();
 		await assertInViewport(card);
 		assert.equal(await inCard('重試').count(), 0);
-		assert.equal(requested.length, before);
+		assert.equal(await isOffscreenOpen(), false);
 		await article.keyboard.press('Escape');
 		await article.locator('#long').evaluate((paragraph) => paragraph.replaceChildren());
 	});
@@ -246,18 +286,18 @@ try {
 	});
 
 	await step('the question hides the meaning and the answer shows it', async () => {
-		await review.getByRole('heading', { name: 'serendipity' }).waitFor();
-		assert.equal(await review.locator('mark').textContent(), 'serendipity');
+		await review.getByRole('heading', { name: 'conduct' }).waitFor();
+		assert.equal(await review.locator('mark').textContent(), 'conduct');
 		assert.equal(
 			await review.locator('.sentence').textContent(),
-			'Finding the letter there was pure serendipity, and nobody expected it.',
+			'Two teams conduct research there every winter.',
 		);
-		assert.equal(await review.getByText('機緣巧合').count(), 0);
+		assert.equal(await review.getByText('行為').count(), 0);
 		const sentenceAt = await review.locator('mark').boundingBox();
 		await shoot(review, 'review-question');
 
 		await review.keyboard.press('Space');
-		assert.equal(await review.locator('rt').textContent(), '機緣巧合');
+		assert.equal(await review.locator('rt').textContent(), '行為');
 		const wordBox = await review.locator('mark').boundingBox();
 		const meaningBox = await review.locator('rt').boundingBox();
 		assert(wordBox && meaningBox && sentenceAt);
@@ -292,9 +332,9 @@ try {
 		assert.equal(await review.getByRole('link').first().getAttribute('href'), articleUrl);
 		await shoot(review, 'dictionary');
 
-		await review.getByRole('searchbox').fill('機緣');
+		await review.getByRole('searchbox').fill('行為');
 		assert.deepEqual(await review.getByRole('heading', { level: 2 }).allTextContents(), [
-			'serendipity',
+			'conduct',
 		]);
 		await review.getByRole('searchbox').fill('zzz');
 		await review.getByRole('button', { name: '清除搜尋' }).click();
@@ -306,11 +346,36 @@ try {
 	});
 
 	assert.deepEqual(problems, []);
+
+	await step('the extension used no network', async () => {
+		// Shows that the log would have a request made by the extension.
+		const control = `${articleUrl}control`;
+		await background.evaluate((url) => fetch(url, { mode: 'no-cors' }), control);
+		await context.close();
+		assert.deepEqual(await requestsFrom('chrome-extension://'), [control]);
+		// Requests by the content script count as requests by the page.
+		const byPage = await requestsFrom(articleUrl);
+		assert.deepEqual(
+			byPage.filter((url) => !url.startsWith(articleUrl)),
+			[],
+		);
+	});
 	console.log('All e2e steps passed');
 } finally {
 	await context.close();
 	server.close();
-	await rm(profile, { recursive: true, force: true });
+	await rm(temporary, { recursive: true, force: true });
+}
+
+/** Every address that Chromium loaded over the network for this origin, workers included. */
+async function requestsFrom(origin: string): Promise<string[]> {
+	const { constants: names, events } = JSON.parse(await readFile(networkLog, 'utf8'));
+	const started = names.logEventTypes.URL_REQUEST_START_JOB;
+	return events
+		.filter(
+			({ type, params }: any) => type === started && `${params?.initiator}/`.startsWith(origin),
+		)
+		.map(({ params }: any) => params.url);
 }
 
 /** Records speech in the content script's world, so a run makes no sound. */
