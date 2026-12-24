@@ -2,6 +2,14 @@ import type { Result } from './result';
 
 export type Sense = { pos: string; terms: string[] };
 export type Translation = { translation: string; senses: Sense[] };
+
+/** Every key and every lemma is a normalized term. */
+export type Dictionary = {
+	words: Record<string, Sense[]>;
+	/** From an inflection to its lemma, such as "ran" to "run". */
+	forms: Record<string, string>;
+};
+
 export type TranslateError = 'network' | 'rate-limited' | 'unexpected-response';
 export type Translator = (text: string) => Promise<Result<Translation, TranslateError>>;
 

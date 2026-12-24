@@ -9,11 +9,12 @@
 	},
 	"scripts": {
 		"postinstall": "wxt prepare",
-		"dev": "wxt",
-		"build": "wxt build",
+		"assets": "node scripts/assets.ts",
+		"dev": "pnpm assets && wxt",
+		"build": "pnpm assets && wxt build",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run",
-		"e2e": "wxt build && node e2e/run.ts"
+		"e2e": "pnpm build && node e2e/run.ts"
 	},
 	"dependencies": {
 		"dexie": "^4.4.7",
@@ -23,11 +24,13 @@
 		"ts-fsrs": "6.0.1"
 	},
 	"devDependencies": {
+		"@browsermt/bergamot-translator": "0.4.9",
 		"@types/node": "^22.20.8",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
 		"@wxt-dev/module-react": "^1.2.2",
 		"fake-indexeddb": "^6.2.9",
+		"opencc-js": "1.4.2",
 		"playwright": "1.66.1",
 		"typescript": "^7.1.2",
 		"vitest": "^5.1.2",

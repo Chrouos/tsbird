@@ -1,5 +1,7 @@
 node_modules
 .output
 .wxt
+.cache
+public/offline
 .DS_Store
 *.log
