@@ -1,0 +1,29 @@
+:root,
+:host {
+	--surface: #ffffff;
+	--page: #f6f7f5;
+	--ink: #1c211e;
+	--muted: #5b655f;
+	--line: #d9deda;
+	--hover: #edf1ee;
+	--accent: #1b7a45;
+	--on-accent: #ffffff;
+	--danger: #b3261e;
+	--ui: system-ui, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+	--reading: 'Iowan Old Style', Charter, Georgia, 'Songti TC', 'Noto Serif TC', serif;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root,
+	:host {
+		--surface: #1e2320;
+		--page: #151917;
+		--ink: #e6ebe7;
+		--muted: #a1aca5;
+		--line: #39423c;
+		--hover: #2a312d;
+		--accent: #6fcb92;
+		--on-accent: #0f1a13;
+		--danger: #f2a199;
+	}
+}
