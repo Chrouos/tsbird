@@ -1,0 +1,22 @@
+/* Rules that would break the toolbar and the card if they reached them. */
+body {
+	max-width: 620px;
+	margin: 40px auto;
+	font: 18px/1.7 Georgia, serif;
+	transform: translateX(0);
+}
+
+html > :not(head, body),
+section,
+div:not(#editor),
+button {
+	display: none !important;
+	color: red !important;
+	font-size: 40px !important;
+}
+
+#corner {
+	position: absolute;
+	right: -300px;
+	top: 560px;
+}

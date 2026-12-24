@@ -5,7 +5,7 @@
 	"version": "0.1.0",
 	"type": "module",
 	"engines": {
-		"node": ">=22"
+		"node": ">=22.18"
 	},
 	"scripts": {
 		"postinstall": "wxt prepare",
@@ -13,7 +13,7 @@
 		"build": "wxt build",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run",
-		"e2e": "node e2e/run.ts"
+		"e2e": "wxt build && node e2e/run.ts"
 	},
 	"dependencies": {
 		"dexie": "^4.4.7",
