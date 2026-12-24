@@ -6,12 +6,14 @@ import { MAX_LENGTH, type Lookup, type LookupError } from './lookup';
 import { NO_VOICE_TEXT, speak } from './speech';
 
 const ERROR_TEXT: Record<Exclude<LookupError, 'too-long'>, string> = {
-	network: '連不上翻譯服務。請檢查網路，然後重試。',
-	'rate-limited': '翻譯服務暫時限制了查詢次數。請等幾分鐘再重試。',
-	'unexpected-response': '翻譯服務的回應看不懂。請稍後重試。',
+	'no-translation': '翻不出這段文字。請改選整個句子。',
+	engine: '離線翻譯沒有回應。請重試，還是不行就到 chrome://extensions 重新載入 tsbird。',
 	storage: '沒有存進字典。請重試。',
 	disconnected: '連不上 tsbird。請重試，還是不行就重新整理這個網頁。',
 };
+
+/** Trying the same text again would give the same answer. */
+const FINAL_ERRORS: LookupError[] = ['too-long', 'no-translation'];
 
 /**
  * Shows the translation of one selection. Each card writes only to its own
@@ -46,7 +48,7 @@ export function createCard({
 				? `選取的文字有 ${lookup.text.length} 個字元，太長了。請改選 ${MAX_LENGTH} 個字元以內的文字。`
 				: ERROR_TEXT[error];
 		const message = element('p', { className: 'error', text });
-		show([...content, message], error === 'too-long' ? [] : [button('重試', retry)]);
+		show([...content, message], FINAL_ERRORS.includes(error) ? [] : [button('重試', retry)]);
 	}
 
 	async function translate({ thenSave }: { thenSave: boolean }) {

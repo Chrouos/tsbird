@@ -1,6 +1,5 @@
 import { saveWord, type NewWord } from '@/lib/db';
-import type { Message, Reply } from '@/lib/messages';
-import { translateWithGoogle } from '@/lib/translate';
+import type { Message, OfflineRequest, Reply } from '@/lib/messages';
 
 export default defineBackground(() => {
 	browser.action.onClicked.addListener(openReview);
@@ -13,12 +12,45 @@ export default defineBackground(() => {
 function handle(message: Message): Promise<Reply<Message['type']>> {
 	switch (message.type) {
 		case 'translate':
-			return translateWithGoogle(message.text);
+			return translate(message.text);
 		case 'save':
 			return save(message.word);
 		case 'openReview':
 			return openReview();
 	}
+}
+
+async function translate(text: string): Promise<Reply<'translate'>> {
+	try {
+		// The document may close itself while the first message is on its way.
+		return await translateOffscreen(text).catch(() => translateOffscreen(text));
+	} catch (error) {
+		console.error('Could not reach the offscreen document', error);
+		return { ok: false, error: 'engine' };
+	}
+}
+
+async function translateOffscreen(text: string): Promise<Reply<'translate'>> {
+	await openOffscreen();
+	const request: OfflineRequest = { type: 'translateOffline', text };
+	return browser.runtime.sendMessage(request);
+}
+
+let opening: Promise<void> | null = null;
+
+/** Chrome allows one offscreen document, so requests that arrive together share its creation. */
+function openOffscreen(): Promise<void> {
+	return (opening ??= createOffscreen().finally(() => (opening = null)));
+}
+
+async function createOffscreen() {
+	const [open] = await browser.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
+	if (open) return;
+	await browser.offscreen.createDocument({
+		url: '/offscreen.html',
+		reasons: ['WORKERS'],
+		justification: 'Runs the offline translation model in a worker.',
+	});
 }
 
 async function save(word: NewWord): Promise<Reply<'save'>> {

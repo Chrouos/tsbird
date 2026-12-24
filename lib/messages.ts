@@ -8,6 +8,9 @@ export type Message =
 	| { type: 'save'; word: NewWord }
 	| { type: 'openReview' };
 
+/** Sent by the background. Only the offscreen document answers it. */
+export type OfflineRequest = { type: 'translateOffline'; text: string };
+
 export type MessageError = TranslateError | 'storage' | 'disconnected';
 
 type Values = { translate: Translation; save: null; openReview: null };

@@ -1,7 +1,10 @@
-import type { Result } from './result';
+import type { Result } from './result.ts';
+import { normalizeTerm } from './text.ts';
 
 export type Sense = { pos: string; terms: string[] };
 export type Translation = { translation: string; senses: Sense[] };
+export type TranslateError = 'no-translation' | 'engine';
+export type Translator = (text: string) => Promise<Result<Translation, TranslateError>>;
 
 /** Every key and every lemma is a normalized term. */
 export type Dictionary = {
@@ -10,68 +13,48 @@ export type Dictionary = {
 	forms: Record<string, string>;
 };
 
-export type TranslateError = 'network' | 'rate-limited' | 'unexpected-response';
-export type Translator = (text: string) => Promise<Result<Translation, TranslateError>>;
-
-const TIMEOUT_MS = 10_000;
-
-export const translateWithGoogle: Translator = async (text) => {
-	const url = new URL('https://translate.googleapis.com/translate_a/single');
-	url.search = new URLSearchParams([
-		['client', 'gtx'],
-		['sl', 'en'],
-		['tl', 'zh-TW'],
-		['dt', 't'],
-		['dt', 'bd'],
-		['dj', '1'],
-		['q', text],
-	]).toString();
-
-	let status: number;
-	let body: string;
-	try {
-		const response = await fetch(url, {
-			credentials: 'omit',
-			signal: AbortSignal.timeout(TIMEOUT_MS),
-		});
-		status = response.status;
-		body = await response.text();
-	} catch {
-		return { ok: false, error: 'network' };
-	}
-
-	if (status === 429) return { ok: false, error: 'rate-limited' };
-	const value = status === 200 ? parseGoogleResponse(body) : null;
-	return value ? { ok: true, value } : { ok: false, error: 'unexpected-response' };
-};
-
-function parseGoogleResponse(body: string): Translation | null {
-	let json: unknown;
-	try {
-		json = JSON.parse(body);
-	} catch {
-		return null;
-	}
-	if (!isRecord(json) || !Array.isArray(json.sentences)) return null;
-
-	const translation = json.sentences
-		.map((sentence: unknown) =>
-			isRecord(sentence) && typeof sentence.trans === 'string' ? sentence.trans : '',
-		)
-		.join('')
-		.trim();
-	if (!translation) return null;
-
-	const entries: unknown[] = Array.isArray(json.dict) ? json.dict : [];
-	return { translation, senses: entries.flatMap(parseSense) };
+/** Looks the text up in the dictionary first, because the model is poor at single words. */
+export function createTranslator(
+	loadDictionary: () => Promise<Dictionary>,
+	translateWithModel: (text: string) => Promise<string>,
+): Translator {
+	return async (text) => {
+		try {
+			const senses = findSenses(await loadDictionary(), text);
+			if (senses) return { ok: true, value: { translation: shortGloss(senses), senses } };
+			const translation = (await translateWithModel(text)).trim();
+			return translation
+				? { ok: true, value: { translation, senses: [] } }
+				: { ok: false, error: 'no-translation' };
+		} catch (error) {
+			console.error('Could not translate', error);
+			return { ok: false, error: 'engine' };
+		}
+	};
 }
 
-function parseSense(entry: unknown): Sense[] {
-	if (!isRecord(entry) || typeof entry.pos !== 'string' || !Array.isArray(entry.terms)) return [];
-	const terms = entry.terms.filter((term: unknown) => typeof term === 'string');
-	return terms.length > 0 ? [{ pos: entry.pos, terms }] : [];
+const EDGE_PUNCTUATION = /^[\p{Ps}\p{Pe}\p{Pi}\p{Pf}\p{Pd}"'.,;:!?…*]+|[\p{Ps}\p{Pe}\p{Pi}\p{Pf}\p{Pd}"'.,;:!?…*]+$/gu;
+
+function findSenses({ words, forms }: Dictionary, text: string): Sense[] | null {
+	const term = normalizeTerm(text).replaceAll('’', "'");
+	const word = term.replace(EDGE_PUNCTUATION, '');
+	const [verb = '', ...rest] = word.split(' ');
+	const phrase = Object.hasOwn(forms, verb) ? [forms[verb], ...rest].join(' ') : word;
+	// The term comes first as it is, because of entries such as "a.m." and "-able".
+	for (const key of [term, word, phrase]) {
+		if (Object.hasOwn(words, key)) return words[key]!;
+		if (Object.hasOwn(forms, key)) {
+			// The lemma's own form note is about another word, as with "lay" for "laid".
+			return words[forms[key]!]!.filter(({ pos }) => pos !== 'form');
+		}
+	}
+	return null;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null;
+const SHORT_GLOSS = 8;
+
+function shortGloss(senses: Sense[]): string {
+	const terms = senses.flatMap((sense) => sense.terms);
+	const plain = terms.map((term) => term.replace(/[(（[<][^)）\]>]*[)）\]>]/g, '').trim());
+	return plain.find((term) => term && term.length <= SHORT_GLOSS) ?? terms[0]!;
 }

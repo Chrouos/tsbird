@@ -12,7 +12,7 @@ function newWord(term: string, sentence = `I saw ${term}.`, url = 'https://a.tes
 	return {
 		term,
 		translation: `${term} 的翻譯`,
-		senses: [{ pos: 'noun', terms: ['甲'] }],
+		senses: [{ pos: 'n', terms: ['甲'] }],
 		context: { sentence, url, title: 'A' },
 	};
 }
@@ -35,7 +35,7 @@ describe('saving', () => {
 			id: 'look up',
 			term: 'Look Up',
 			translation: 'Look Up 的翻譯',
-			senses: [{ pos: 'noun', terms: ['甲'] }],
+			senses: [{ pos: 'n', terms: ['甲'] }],
 			contexts: [
 				{ sentence: 'I saw Look Up.', url: 'https://a.test/', title: 'A', savedAt: START },
 			],
