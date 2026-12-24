@@ -1,0 +1,36 @@
+{
+	"name": "tsbird",
+	"description": "選取網頁上的英文，看翻譯、存進個人字典、用間隔重複複習",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"postinstall": "wxt prepare",
+		"dev": "wxt",
+		"build": "wxt build",
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run",
+		"e2e": "node e2e/run.ts"
+	},
+	"dependencies": {
+		"dexie": "^4.4.7",
+		"dexie-react-hooks": "^4.4.0",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1",
+		"ts-fsrs": "6.0.1"
+	},
+	"devDependencies": {
+		"@types/node": "^22.20.8",
+		"@types/react": "^19.3.4",
+		"@types/react-dom": "^19.3.0",
+		"@wxt-dev/module-react": "^1.2.2",
+		"fake-indexeddb": "^6.2.9",
+		"playwright": "1.66.1",
+		"typescript": "^7.1.2",
+		"vitest": "^5.1.2",
+		"wxt": "0.21.5"
+	}
+}
