@@ -1,0 +1,42 @@
+export function collapseWhitespace(text: string): string {
+	return text.replace(/\s+/g, ' ').trim();
+}
+
+export function normalizeTerm(term: string): string {
+	return collapseWhitespace(term).toLowerCase();
+}
+
+export function hasLatinLetters(text: string): boolean {
+	return /\p{Script=Latin}/u.test(text);
+}
+
+const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
+
+/** Returns every sentence that `text.slice(start, end)` touches. */
+export function sentenceAround(text: string, start: number, end: number): string {
+	// A space before the selection belongs to the previous sentence.
+	while (start < end && /\s/.test(text.charAt(start))) start++;
+	while (end > start && /\s/.test(text.charAt(end - 1))) end--;
+
+	const touched = [...sentences.segment(text)].filter(
+		({ index, segment }) => index < end && index + segment.length > start,
+	);
+	return collapseWhitespace(touched.map(({ segment }) => segment).join(''));
+}
+
+/** Splits a sentence around the term, preferring a whole-word match. */
+export function splitAtTerm(
+	sentence: string,
+	term: string,
+): { before: string; match: string; after: string } | null {
+	const escaped = collapseWhitespace(term).replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+	const match =
+		new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu').exec(sentence) ??
+		new RegExp(escaped, 'iu').exec(sentence);
+	if (!match) return null;
+	return {
+		before: sentence.slice(0, match.index),
+		match: match[0],
+		after: sentence.slice(match.index + match[0].length),
+	};
+}
