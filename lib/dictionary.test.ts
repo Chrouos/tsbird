@@ -1,7 +1,16 @@
 import 'fake-indexeddb/auto';
 import { Rating } from 'ts-fsrs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { db, restoreWord, reviewQueue, saveWord, type NewWord } from './db';
+import {
+	db,
+	restoreWord,
+	reviewQueue,
+	meaningOf,
+	saveExplanation,
+	saveMeaning,
+	saveWord,
+	type NewWord,
+} from './db';
 import { gradeWord, previewGrades } from './schedule';
 
 const MINUTE = 60_000;
@@ -43,6 +52,28 @@ describe('saving', () => {
 			dueAt: START,
 			card: null,
 		});
+	});
+
+	test('adds the translation of a sentence later, and only to that sentence', async () => {
+		await saveWord(newWord('Fox', 'A fox.'), START);
+		await saveWord(newWord('Fox', 'Two foxes.'), START + 1);
+		await saveExplanation('Fox', 'A fox.', { sentence: '一隻狐狸。', meaning: '狐狸' });
+		const { contexts } = await stored('fox');
+		expect(contexts.map(({ translation }) => translation)).toEqual(['一隻狐狸。', undefined]);
+	});
+
+	test('uses the meaning in the latest sentence until the reader writes one', async () => {
+		await saveWord(newWord('bank', 'A bank.'), START);
+		expect(meaningOf(await stored('bank'))).toBe('bank 的翻譯');
+		await saveExplanation('bank', 'A bank.', { sentence: '一家銀行。', meaning: '銀行' });
+		expect(meaningOf(await stored('bank'))).toBe('銀行');
+
+		await saveMeaning('bank', '岸邊');
+		const later = newWord('bank', 'The bank.');
+		await saveWord({ ...later, context: { ...later.context, meaning: '銀行' } }, START + 1);
+		await saveExplanation('bank', 'A bank.', { sentence: '一家銀行。', meaning: '銀行' });
+		expect(meaningOf(await stored('bank'))).toBe('岸邊');
+		await expect(saveMeaning('gone', '無')).rejects.toThrow('no longer saved');
 	});
 
 	test('ignores the same sentence from the same page', async () => {
