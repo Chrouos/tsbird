@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+	<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#c9e5fe"/><stop offset="1" stop-color="#93c9f9"/></linearGradient></defs>
+	<rect width="128" height="128" rx="30" fill="url(#sky)"/>
+	<path d="M20 104L108 99" stroke="#ffc400" stroke-width="15" stroke-linecap="round"/>
+	<g transform="translate(64 62) scale(0.128) translate(-611 -656)">
+		<path fill="#f8f9ff" d="M625 357C745 357 835 440 880 535C925 625 948 690 946 740C940 870 790 955 625 955C470 955 345 880 314 784C288 780 279 735 292 690C270 684 274 640 312 602C290 600 298 572 350 535C400 440 490 357 625 357Z"/>
+		<path fill="#c3c7d8" d="M350 535C400 440 490 357 625 357C745 357 835 440 880 535C900 575 913 600 922 624C870 612 815 582 765 543C775 525 745 488 710 475C650 452 590 470 568 508C550 455 510 440 470 443C420 450 380 490 350 535Z"/>
+		<path fill="#9ca3ba" d="M746 618C790 672 860 706 945 705C950 750 935 800 917 828C820 836 735 742 746 618Z"/>
+		<path fill="#23303d" d="M445 525a24 24 0 1 0 48 0a24 24 0 1 0-48 0Z"/>
+		<path fill="#23303d" d="M625 549a24 24 0 1 0 48 0a24 24 0 1 0-48 0Z"/>
+		<path fill="#23303d" d="M522 549C536 530 546 526 557 527C570 529 580 541 586 556C570 571 538 570 522 549Z"/>
+	</g>
+</svg>

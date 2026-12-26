@@ -1,29 +1,35 @@
 :root,
 :host {
 	--surface: #ffffff;
-	--page: #f6f7f5;
-	--ink: #1c211e;
-	--muted: #5b655f;
-	--line: #d9deda;
-	--hover: #edf1ee;
-	--accent: #1b7a45;
+	--page: #eef6fd;
+	--ink: #14263a;
+	--muted: #54687c;
+	--line: #d3e2ef;
+	--hover: #e6f1fb;
+	--accent: #1766ad;
 	--on-accent: #ffffff;
 	--danger: #b3261e;
-	--ui: system-ui, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+	--right: #1b7a45;
+	/* The sky behind the sparrow. */
+	--sky: linear-gradient(#c9e5fe, #93c9f9);
+	/* The marker pen of a word that is being learned. */
+	--marker: 255 196 0;
+	--ui: ui-rounded, 'SF Pro Rounded', system-ui, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
 	--reading: 'Iowan Old Style', Charter, Georgia, 'Songti TC', 'Noto Serif TC', serif;
 }
 
 @media (prefers-color-scheme: dark) {
 	:root,
 	:host {
-		--surface: #1e2320;
-		--page: #151917;
-		--ink: #e6ebe7;
-		--muted: #a1aca5;
-		--line: #39423c;
-		--hover: #2a312d;
-		--accent: #6fcb92;
-		--on-accent: #0f1a13;
+		--surface: #15232f;
+		--page: #0d1822;
+		--ink: #e6eff7;
+		--muted: #9db2c5;
+		--line: #2b3e4f;
+		--hover: #1f3343;
+		--accent: #8cc8ff;
+		--on-accent: #0c1c2b;
+		--right: #6fcb92;
 		--danger: #f2a199;
 	}
 }
