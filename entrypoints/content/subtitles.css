@@ -1,0 +1,270 @@
+.caption,
+.opener,
+.menu {
+	position: fixed;
+	inset: auto;
+	box-sizing: border-box;
+	margin: 0;
+	border: 0;
+	overflow: visible;
+	color: white;
+	font-family: ui-rounded, 'SF Pro Rounded', system-ui, 'PingFang TC', 'Noto Sans TC',
+		'Microsoft JhengHei', sans-serif;
+}
+
+p {
+	margin: 0;
+}
+
+/* Captions */
+
+.caption {
+	width: max-content;
+	padding: 6px 16px;
+	border-radius: 12px;
+	background: transparent;
+	font-weight: 600;
+	line-height: 1.35;
+	text-align: center;
+	text-shadow:
+		0 0 3px rgb(0 0 0 / 0.9),
+		0 1px 6px rgb(0 0 0 / 0.75);
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+	cursor: grab;
+	user-select: none;
+	touch-action: none;
+}
+
+.caption:hover,
+.caption.dragged {
+	background: rgb(12 22 34 / 0.62);
+	outline: 1px solid rgb(255 255 255 / 0.22);
+}
+
+.caption.dragged {
+	cursor: grabbing;
+}
+
+.chinese {
+	min-height: 1.35em;
+	margin-bottom: 2px;
+	color: #d3e8ff;
+	font-size: var(--chinese);
+}
+
+.chinese[hidden] {
+	display: none;
+}
+
+.original {
+	font-size: var(--english);
+}
+
+/* Automatic captions grow at their end, so nothing before it may move. */
+.rolls-up {
+	width: calc(var(--english) * 30);
+	text-align: start;
+	text-wrap: wrap;
+}
+
+.word {
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.word:hover,
+.word.open {
+	background: #a9d5fc;
+	color: #10243a;
+	text-shadow: none;
+}
+
+mark {
+	padding: 0 2px;
+	margin: 0 -2px;
+	border-radius: 4px;
+	background: none;
+	color: inherit;
+}
+
+/* The sparrow between the controls of the player */
+
+button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.opener {
+	width: 44px;
+	height: 44px;
+	border-radius: 14px;
+	background: linear-gradient(#c3e2fd, #96cbf9);
+}
+
+.opener .sparrow {
+	display: block;
+	width: 36px;
+	margin: 4px auto 0;
+}
+
+.opener:hover,
+.opener[aria-expanded='true'] {
+	background: linear-gradient(#dbeefe, #aed8fc);
+}
+
+.state {
+	position: absolute;
+	right: -5px;
+	bottom: -4px;
+	min-width: 20px;
+	padding: 0 4px;
+	border-radius: 7px;
+	background: #10243a;
+	color: white;
+	font-size: 11px;
+	font-weight: 700;
+	line-height: 17px;
+}
+
+:focus-visible {
+	outline: 2px solid #a9d5fc;
+	outline-offset: 2px;
+}
+
+.menu {
+	width: 300px;
+	padding: 8px;
+	border-radius: 18px;
+	background: #10202f;
+	box-shadow: 0 10px 36px rgb(0 0 0 / 0.45);
+	font-size: 15px;
+	line-height: 1.4;
+}
+
+.menu hr {
+	height: 1px;
+	margin: 6px 12px;
+	border: 0;
+	background: rgb(255 255 255 / 0.13);
+}
+
+.menu-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 44px;
+	padding: 4px 12px;
+	border-radius: 12px;
+	text-align: start;
+}
+
+button.menu-row:hover {
+	background: rgb(255 255 255 / 0.09);
+}
+
+.menu-row > span:first-of-type {
+	flex: 1;
+}
+
+.menu svg {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	fill: none;
+	stroke: currentcolor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.menu-row > svg {
+	color: #a9d5fc;
+}
+
+.knob {
+	position: relative;
+	width: 40px;
+	height: 24px;
+	border-radius: 999px;
+	background: rgb(255 255 255 / 0.26);
+	transition: background 120ms;
+}
+
+.knob::before {
+	content: '';
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	background: white;
+	transition: translate 120ms;
+}
+
+[aria-checked='true'] .knob {
+	background: #4a9fe8;
+}
+
+[aria-checked='true'] .knob::before {
+	translate: 16px;
+}
+
+.stepper {
+	display: flex;
+	align-items: center;
+}
+
+.stepper output {
+	width: 46px;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
+.step {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 10px;
+	background: rgb(255 255 255 / 0.1);
+}
+
+.step svg {
+	width: 16px;
+	height: 16px;
+}
+
+.reset {
+	min-height: 32px;
+	padding: 0 10px;
+	border-radius: 10px;
+	background: rgb(255 255 255 / 0.1);
+	font-size: 13px;
+	white-space: nowrap;
+}
+
+.step:hover:enabled,
+.reset:hover:enabled {
+	background: rgb(255 255 255 / 0.2);
+}
+
+.step:disabled,
+.reset:disabled {
+	cursor: default;
+	opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.knob,
+	.knob::before {
+		transition: none;
+	}
+}

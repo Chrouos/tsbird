@@ -1,0 +1,101 @@
+import { send } from '@/lib/messages';
+import type { SizeName, SubtitleLayout } from '@/lib/subtitle-layout';
+import { SIZE_MAX, SIZE_MIN, SIZE_STEP } from '@/lib/subtitle-layout';
+import { button, drawIcon, drawSparrow, element, type Icon } from './dom';
+import type { SubtitleSettings } from './subtitles';
+
+export type MenuActions = {
+	toggle: (name: keyof SubtitleSettings) => void;
+	resize: (name: SizeName, percent: number) => void;
+	resetPosition: () => void;
+	onToggleMenu: () => void;
+};
+
+export type PlayerMenu = {
+	/** The sparrow between the controls of the player. */
+	opener: HTMLButtonElement;
+	menu: HTMLElement;
+	update: (settings: SubtitleSettings, layout: SubtitleLayout, isMoved: boolean) => void;
+};
+
+const SIZES: Record<SizeName, string> = { english: '英文大小', chinese: '中文大小' };
+
+export function createPlayerMenu(actions: MenuActions): PlayerMenu {
+	const state = element('span', { className: 'state' });
+	const opener = button('', actions.onToggleMenu);
+	opener.className = 'opener';
+	opener.setAttribute('aria-label', 'tsbird 字幕選單');
+	opener.setAttribute('aria-expanded', 'false');
+	opener.append(drawSparrow(), state);
+
+	const toggleRow = (icon: Icon, label: string, name: keyof SubtitleSettings) => {
+		const row = button('', () => actions.toggle(name));
+		row.className = 'menu-row';
+		row.setAttribute('role', 'switch');
+		row.append(drawIcon(icon), element('span', { text: label }), element('i', { className: 'knob' }));
+		return row;
+	};
+	const bilingual = toggleRow('captions', '中文字幕', 'bilingual');
+	const words = toggleRow('tap', '點單字查意思', 'words');
+
+	const sizeRow = (name: SizeName) => {
+		const value = element('output');
+		let percent = 100;
+		const step = (icon: Icon, verb: string, by: number) => {
+			const changed = button('', () => actions.resize(name, percent + by));
+			changed.className = 'step';
+			changed.setAttribute('aria-label', `${verb}${SIZES[name]}`);
+			changed.append(drawIcon(icon));
+			return changed;
+		};
+		const smaller = step('minus', '縮小', -SIZE_STEP);
+		const larger = step('plus', '放大', SIZE_STEP);
+		const stepper = element('span', { className: 'stepper' }, smaller, value, larger);
+		const label = element('span', { text: SIZES[name] });
+		return {
+			row: element('div', { className: 'menu-row' }, drawIcon('size'), label, stepper),
+			update(next: number) {
+				percent = next;
+				value.textContent = `${next}%`;
+				smaller.disabled = next <= SIZE_MIN;
+				larger.disabled = next >= SIZE_MAX;
+			},
+		};
+	};
+	const english = sizeRow('english');
+	const chinese = sizeRow('chinese');
+
+	const reset = button('放回原位', actions.resetPosition);
+	reset.className = 'reset';
+	const position = element(
+		'div',
+		{ className: 'menu-row' },
+		drawIcon('move'),
+		element('span', { text: '拖動字幕可以移動' }),
+		reset,
+	);
+	const review = button('', () => void send({ type: 'openReview', view: 'review' }));
+	review.className = 'menu-row';
+	review.append(drawIcon('book'), element('span', { text: '複習單字' }));
+
+	const menu = element(
+		'div',
+		{ className: 'menu' },
+		...[bilingual, words, element('hr'), english.row, chinese.row, position, element('hr'), review],
+	);
+	menu.setAttribute('role', 'group');
+	menu.setAttribute('aria-label', 'tsbird 字幕');
+
+	return {
+		opener,
+		menu,
+		update(settings, layout, isMoved) {
+			bilingual.setAttribute('aria-checked', String(settings.bilingual));
+			words.setAttribute('aria-checked', String(settings.words));
+			state.textContent = settings.bilingual ? '中' : 'EN';
+			english.update(layout.english);
+			chinese.update(layout.chinese);
+			reset.disabled = !isMoved;
+		},
+	};
+}

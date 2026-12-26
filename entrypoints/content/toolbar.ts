@@ -1,14 +1,17 @@
-import { drawIcon, element, iconButton, labelIconButton } from './dom';
+import { element, iconButton } from './dom';
 import type { Lookup, LookupError } from './lookup';
+import { createSaveButton } from './save-button';
 import { loadVoices, NO_VOICE_TEXT, speak } from './speech';
 
 export function createToolbar({
 	lookup,
 	onTranslate,
+	onTranslateParagraph,
 	onSaveFailed,
 }: {
 	lookup: Lookup;
 	onTranslate: () => void;
+	onTranslateParagraph: () => void;
 	onSaveFailed: (error: LookupError) => void;
 }): HTMLElement {
 	// Starts early, so the voices are usually ready when 朗讀 is pressed.
@@ -17,23 +20,6 @@ export function createToolbar({
 	const status = element('span', { className: 'toolbar-status' });
 	status.setAttribute('role', 'status');
 
-	async function save() {
-		if (lookup.isSavingOrSaved) return;
-		add.replaceChildren(drawIcon('busy'));
-		labelIconButton(add, '加入中…');
-		status.textContent = '加入中…';
-
-		const saved = await lookup.save();
-		if (!saved.ok) {
-			onSaveFailed(saved.error);
-			return;
-		}
-		add.replaceChildren(drawIcon('added'));
-		labelIconButton(add, '已加入');
-		status.textContent = '已加入';
-	}
-
-	const add = iconButton('add', '加入字典', save);
 	const toolbar = element(
 		'div',
 		{ className: 'toolbar' },
@@ -41,7 +27,12 @@ export function createToolbar({
 		iconButton('speak', '朗讀', async () => {
 			if (!(await speak(lookup.text))) status.textContent = NO_VOICE_TEXT;
 		}),
-		add,
+		createSaveButton({
+			lookup,
+			onStatus: (text) => (status.textContent = text),
+			onFailed: onSaveFailed,
+		}),
+		iconButton('paragraph', '翻譯整段', onTranslateParagraph),
 		status,
 	);
 	toolbar.setAttribute('role', 'group');

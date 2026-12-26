@@ -1,0 +1,42 @@
+.labels {
+	position: absolute;
+	z-index: 2147483000;
+	top: 0;
+	left: 0;
+	width: 0;
+	height: 0;
+}
+
+.label {
+	position: absolute;
+	box-sizing: border-box;
+	padding: 0;
+	overflow: hidden;
+	transform: translateX(-50%);
+	border: 0;
+	background: none;
+	font-family: system-ui, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+	font-weight: 500;
+	line-height: 1.15;
+	text-align: center;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.label.floats {
+	padding: 0.2em 0.5em 0.25em;
+	border-radius: 0.5em;
+	background: #10243a;
+	color: white;
+}
+
+.label:hover {
+	text-decoration: underline;
+}
+
+@media print {
+	.labels {
+		display: none;
+	}
+}

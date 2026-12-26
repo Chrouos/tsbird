@@ -6,21 +6,99 @@
 }
 
 .toolbar-area,
-.card {
+.card,
+.annotation {
 	position: fixed;
 	z-index: 2147483647;
+	/* Undoes the browser's own style for popovers. */
+	inset: auto;
+	overflow: visible;
+	padding: 0;
+	border: 0;
+	background: none;
 	color: var(--ink);
 	font: 14px/1.6 var(--ui);
 	text-align: start;
 	color-scheme: light dark;
 }
 
+.annotation {
+	inset: 0;
+	width: auto;
+	height: auto;
+	pointer-events: none;
+}
+
+.annotation-line {
+	position: fixed;
+	height: 2px;
+	background: var(--accent);
+}
+
+.annotation-label {
+	position: fixed;
+	display: flex;
+	align-items: center;
+	width: max-content;
+	max-width: min(420px, calc(100vw - 16px));
+	padding-left: 6px;
+	transform: translateX(-50%);
+	border-radius: 4px;
+	background: var(--surface);
+	pointer-events: auto;
+}
+
+.annotation-label[hidden] {
+	display: none;
+}
+
+.annotation-text {
+	min-height: 24px;
+	padding: 0 6px 0 0;
+	border: 0;
+	font: 14px/1.4 var(--ui);
+	text-align: start;
+	overflow-wrap: anywhere;
+	white-space: normal;
+}
+
+.annotation-text:hover:enabled {
+	background: none;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.annotation-label .icon-button {
+	width: 24px;
+	min-height: 24px;
+	opacity: 0.7;
+}
+
+.annotation-label .icon-button:hover,
+.annotation-label .icon-button:focus-visible,
+.annotation-label .icon-button:has(.icon-added, .icon-known) {
+	opacity: 1;
+}
+
+.annotation-label svg {
+	width: 16px;
+	height: 16px;
+}
+
+.annotation-hint {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
 .toolbar,
 .card {
 	background: var(--surface);
 	border: 1px solid var(--line);
-	border-radius: 8px;
-	box-shadow: 0 2px 10px rgb(0 0 0 / 0.14);
+	border-radius: 10px;
+	box-shadow: 0 4px 20px rgb(0 0 0 / 0.16);
 }
 
 /* Reserves room for the tooltips, so they stay inside the viewport too. */
@@ -104,7 +182,8 @@ svg {
 	stroke-linejoin: round;
 }
 
-.icon-added {
+.icon-added,
+.icon-known {
 	color: var(--accent);
 }
 
@@ -151,8 +230,8 @@ svg {
 .card {
 	display: flex;
 	flex-direction: column;
-	width: min(340px, calc(100vw - 16px));
-	max-height: min(420px, calc(100vh - 16px));
+	width: min(380px, calc(100vw - 16px));
+	max-height: min(480px, calc(100vh - 16px));
 }
 
 .card:focus {
@@ -162,28 +241,31 @@ svg {
 .card-header {
 	display: flex;
 	align-items: flex-start;
-	justify-content: space-between;
-	gap: 8px;
-	padding: 10px 8px 0 16px;
+	gap: 2px;
+	padding: 12px 8px 0 18px;
 }
 
 .term {
+	flex: 1;
+	min-width: 0;
 	max-height: 104px;
 	overflow: auto;
 	overflow-wrap: anywhere;
 	padding-top: 2px;
-	font: 18px/1.45 var(--reading);
+	font: 600 21px/1.35 var(--ui);
 }
 
 .card-body {
 	flex: 1;
 	min-height: 0;
 	overflow: auto;
-	padding: 6px 16px 12px;
+	padding: 2px 18px 16px;
 }
 
 .translation {
-	font-size: 16px;
+	margin-top: 6px;
+	font-size: 18px;
+	font-weight: 600;
 	overflow-wrap: anywhere;
 }
 
@@ -192,6 +274,31 @@ svg {
 	grid-template-columns: max-content 1fr;
 	gap: 2px 12px;
 	margin-top: 8px;
+}
+
+.note {
+	color: var(--muted);
+	font-size: 13px;
+}
+
+.example {
+	margin-top: 14px;
+	padding-left: 12px;
+	border-left: 3px solid var(--line);
+	overflow-wrap: anywhere;
+}
+
+.example .icon-button {
+	display: inline-grid;
+	width: 24px;
+	min-height: 24px;
+	margin-left: 2px;
+	vertical-align: middle;
+}
+
+.example svg {
+	width: 16px;
+	height: 16px;
 }
 
 .senses dt,
@@ -207,14 +314,20 @@ svg {
 	margin-top: 8px;
 }
 
+.known {
+	margin-right: auto;
+	color: var(--accent);
+}
+
 .card-footer {
 	display: flex;
+	align-items: center;
 	justify-content: flex-end;
 	gap: 8px;
-	padding: 10px 16px;
+	padding: 12px 18px;
 	border-top: 1px solid var(--line);
 }
 
-.card-footer button:first-child {
-	margin-right: auto;
+.card-footer[hidden] {
+	display: none;
 }
