@@ -1,38 +1,109 @@
-import { saveWord, type NewWord } from '@/lib/db';
-import type { Message, OfflineRequest, Reply } from '@/lib/messages';
+import { showDueCount } from '@/lib/badge';
+import {
+	countDue,
+	saveExplanation,
+	saveWord,
+	setLearned,
+	wordStatus,
+	type NewWord,
+} from '@/lib/db';
+import { reconnectOpenPages } from '@/lib/reconnect';
+import { publishVocabulary } from '@/lib/vocabulary-store';
+import { normalizeTerm } from '@/lib/text';
+import { sendToPage, type Message, type OfflineRequest, type Reply, type View } from '@/lib/messages';
+
+const DUE_ALARM = 'due';
 
 export default defineBackground(() => {
-	browser.action.onClicked.addListener(openReview);
 	browser.runtime.onMessage.addListener((message: Message, _sender, sendResponse) => {
 		void handle(message).then(sendResponse);
 		return true;
+	});
+	// Words become due while nothing else happens.
+	void browser.alarms.create(DUE_ALARM, { periodInMinutes: 10 });
+	browser.alarms.onAlarm.addListener(({ name }) => {
+		if (name === DUE_ALARM) void refreshDueCount();
+	});
+	void refreshDueCount();
+	void refreshVocabulary();
+	void reconnectOpenPages().catch((error) => console.error('Could not reconnect open pages', error));
+	browser.commands.onCommand.addListener((command, tab) => {
+		if (command === 'translate-page' && tab?.id !== undefined) void sendToPage(tab.id, 'toggle');
 	});
 });
 
 function handle(message: Message): Promise<Reply<Message['type']>> {
 	switch (message.type) {
 		case 'translate':
-			return translate(message.text);
+			return askOffline({ type: 'translateOffline', text: message.text });
+		case 'explain':
+			return explain(message.term, message.sentence);
+		case 'wordStatus':
+			return findStatus(message.term);
+		case 'setLearned':
+			return changeLearned(message.term, message.learned);
 		case 'save':
 			return save(message.word);
 		case 'openReview':
-			return openReview();
+			return openReview(message.view ?? 'review');
 	}
 }
 
-async function translate(text: string): Promise<Reply<'translate'>> {
+async function refreshDueCount() {
+	try {
+		await showDueCount(await countDue());
+	} catch (error) {
+		console.error('Could not count the due words', error);
+	}
+}
+
+async function refreshVocabulary() {
+	try {
+		await publishVocabulary();
+	} catch (error) {
+		console.error('Could not give the words to open pages', error);
+	}
+}
+
+async function changeLearned(term: string, learned: boolean): Promise<Reply<'setLearned'>> {
+	try {
+		await setLearned(term, learned);
+		void refreshVocabulary();
+		void refreshDueCount();
+		return { ok: true, value: null };
+	} catch (error) {
+		console.error('Could not change the word', error);
+		return { ok: false, error: 'storage' };
+	}
+}
+
+function explain(term: string, sentence: string): Promise<Reply<'explain'>> {
+	return askOffline({ type: 'explainOffline', term, sentence });
+}
+
+async function findStatus(term: string): Promise<Reply<'wordStatus'>> {
+	try {
+		return { ok: true, value: await wordStatus(term) };
+	} catch (error) {
+		console.error('Could not look for the word', error);
+		return { ok: false, error: 'storage' };
+	}
+}
+
+async function askOffline<Kind extends 'translate' | 'explain'>(
+	request: Extract<OfflineRequest, { type: `${Kind}Offline` }>,
+): Promise<Reply<Kind>> {
 	try {
 		// The document may close itself while the first message is on its way.
-		return await translateOffscreen(text).catch(() => translateOffscreen(text));
+		return await sendOffscreen(request).catch(() => sendOffscreen(request));
 	} catch (error) {
 		console.error('Could not reach the offscreen document', error);
 		return { ok: false, error: 'engine' };
 	}
 }
 
-async function translateOffscreen(text: string): Promise<Reply<'translate'>> {
+async function sendOffscreen(request: OfflineRequest) {
 	await openOffscreen();
-	const request: OfflineRequest = { type: 'translateOffline', text };
 	return browser.runtime.sendMessage(request);
 }
 
@@ -56,6 +127,9 @@ async function createOffscreen() {
 async function save(word: NewWord): Promise<Reply<'save'>> {
 	try {
 		await saveWord(word);
+		void explainSaved(word);
+		void refreshVocabulary();
+		void refreshDueCount();
 		return { ok: true, value: null };
 	} catch (error) {
 		console.error('Could not save the word', error);
@@ -63,14 +137,26 @@ async function save(word: NewWord): Promise<Reply<'save'>> {
 	}
 }
 
-async function openReview(): Promise<Reply<'openReview'>> {
-	const url = browser.runtime.getURL('/review.html');
-	const [open] = await browser.runtime.getContexts({
-		contextTypes: ['TAB'],
-		documentUrls: [url],
-	});
+/** Runs after the answer, because it may have to load the model first. */
+async function explainSaved({ term, context: { sentence, translation } }: NewWord) {
+	if (translation || normalizeTerm(sentence) === normalizeTerm(term)) return;
+	const result = await explain(term, sentence);
+	if (!result.ok) return;
+	try {
+		await saveExplanation(term, sentence, result.value);
+		await refreshVocabulary();
+	} catch (error) {
+		console.error('Could not save the translation of the sentence', error);
+	}
+}
+
+async function openReview(view: View): Promise<Reply<'openReview'>> {
+	const page = browser.runtime.getURL('/review.html');
+	const url = `${page}#${view}`;
+	const tabs = await browser.runtime.getContexts({ contextTypes: ['TAB'] });
+	const open = tabs.find(({ documentUrl }) => documentUrl?.split('#')[0] === page);
 	if (open) {
-		await browser.tabs.update(open.tabId, { active: true });
+		await browser.tabs.update(open.tabId, { active: true, url });
 		await browser.windows.update(open.windowId, { focused: true });
 	} else {
 		await browser.tabs.create({ url });

@@ -1,20 +1,52 @@
 import { browser } from 'wxt/browser';
-import type { NewWord } from './db';
+import type { Explanation } from './context';
+import type { NewWord, WordStatus } from './db';
 import type { Result } from './result';
 import type { TranslateError, Translation } from './translate';
 
 export type Message =
 	| { type: 'translate'; text: string }
+	| { type: 'explain'; term: string; sentence: string }
+	| { type: 'wordStatus'; term: string }
+	| { type: 'setLearned'; term: string; learned: boolean }
 	| { type: 'save'; word: NewWord }
-	| { type: 'openReview' };
+	| { type: 'openReview'; view?: View };
+
+export type View = 'review' | 'dictionary' | 'settings';
+
+/** Sent to a tab. Its content script answers with the state after the action. */
+export type PageRequest = { type: 'pageTranslation'; action: 'read' | 'toggle' };
+export type PageState = { siteEnabled: boolean; translated: boolean };
 
 /** Sent by the background. Only the offscreen document answers it. */
-export type OfflineRequest = { type: 'translateOffline'; text: string };
+export type OfflineRequest =
+	| { type: 'translateOffline'; text: string }
+	| { type: 'explainOffline'; term: string; sentence: string };
 
 export type MessageError = TranslateError | 'storage' | 'disconnected';
 
-type Values = { translate: Translation; save: null; openReview: null };
+type Values = {
+	translate: Translation;
+	explain: Explanation;
+	wordStatus: WordStatus;
+	setLearned: null;
+	save: null;
+	openReview: null;
+};
 export type Reply<Type extends Message['type']> = Result<Values[Type], MessageError>;
+
+/** Returns null for a page that tsbird does not run in. */
+export async function sendToPage(
+	tabId: number,
+	action: PageRequest['action'],
+): Promise<PageState | null> {
+	const request: PageRequest = { type: 'pageTranslation', action };
+	try {
+		return (await browser.tabs.sendMessage(tabId, request)) ?? null;
+	} catch {
+		return null;
+	}
+}
 
 export async function send<Sent extends Message>(message: Sent): Promise<Reply<Sent['type']>> {
 	try {
