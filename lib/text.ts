@@ -40,3 +40,29 @@ export function splitAtTerm(
 		after: sentence.slice(match.index + match[0].length),
 	};
 }
+
+/** Splits text at sentence ends into parts of at most `limit` characters. */
+export function splitIntoParts(text: string, limit: number): string[] {
+	const parts: string[] = [];
+	let part = '';
+	for (const { segment } of sentences.segment(text)) {
+		if (part && part.length + segment.length > limit) {
+			parts.push(part);
+			part = '';
+		}
+		part += segment;
+		while (part.length > limit) {
+			parts.push(part.slice(0, limit));
+			part = part.slice(limit);
+		}
+	}
+	if (part.trim()) parts.push(part);
+	return parts.map((text) => text.trim());
+}
+
+/** Skips labels, prices, bylines and text that is already Chinese. */
+export function isEnglishProse(text: string, minWords = 3): boolean {
+	const han = text.match(/\p{Script=Han}/gu)?.length ?? 0;
+	const words = text.match(/\p{Script=Latin}[\p{Script=Latin}'’-]*/gu)?.length ?? 0;
+	return words >= minWords && words > han;
+}

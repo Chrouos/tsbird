@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { buildDictionary, parseGlosses } from './dictionary';
+import { buildDictionary, parseGlosses, parsePhonetic } from './dictionary';
 
 describe('parseGlosses', () => {
 	test('reads a label and its terms from each line', () => {
@@ -67,6 +67,17 @@ describe('parseGlosses', () => {
 	});
 });
 
+test.each([
+	["sju:'piәriә", 'sjuːˈpiəriə'],
+	["'tel,fәun; 'tel", 'ˈtelˌfəun'],
+	[".mʌlti'liŋgwәl", 'ˌmʌltiˈliŋgwəl'],
+	["'kɒndʌkt, -dәkt", 'ˈkɒndʌkt'],
+	['r?@n', ''],
+	['', ''],
+])('reads the phonetic %j', (text, expected) => {
+	expect(parsePhonetic(text)).toBe(expected);
+});
+
 describe('buildDictionary', () => {
 	const HEADER =
 		'word,phonetic,definition,translation,pos,collins,oxford,tag,bnc,frq,exchange,detail,audio';
@@ -124,8 +135,17 @@ describe('buildDictionary', () => {
 		expect(forms).toEqual({ seen: 'see' });
 	});
 
+	test('keeps the phonetics of words and inflections it has', () => {
+		const { phonetics } = build(
+			row('run', 'v. 跑', { frq: 200, exchange: 'p:ran' }).replace(',,', ',rʌn,'),
+			row('ran', 'run的過去式', { exchange: '0:run/1:p' }).replace(',,', ',ræn,'),
+			row('rare', 'n. 丙').replace(',,', ',rєә,'),
+		);
+		expect(phonetics).toEqual({ run: 'rʌn', ran: 'ræn' });
+	});
+
 	test('rejects a file of another shape', () => {
-		expect(() => buildDictionary('word,translation\nrun,跑\n', (text) => text)).toThrow('exchange');
+		expect(() => buildDictionary('word,translation\nrun,跑\n', (text) => text)).toThrow('no column');
 		expect(() => build('run,跑')).toThrow('Unexpected ECDICT row');
 	});
 });

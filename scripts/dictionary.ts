@@ -130,11 +130,31 @@ export function buildDictionary(csv: string, toTraditional: (text: string) => st
 	for (const { word, senses } of kept) {
 		if (!Object.hasOwn(words, word) && !Object.hasOwn(forms, word)) words[word] = senses;
 	}
-	return { words, forms };
+
+	const phonetics: Record<string, string> = {};
+	for (const { word, phonetic } of rows) {
+		if (!phonetic || word.includes(' ')) continue;
+		if (Object.hasOwn(words, word) || Object.hasOwn(forms, word)) phonetics[word] ??= phonetic;
+	}
+	return { words, forms, phonetics };
+}
+
+/** ECDICT types IPA with look-alike characters. Returns an empty string for what it cannot read. */
+export function parsePhonetic(text: string): string {
+	const [first = ''] = text.split(/;|,\s/);
+	const phonetic = first
+		.trim()
+		.replaceAll('ә', 'ə')
+		.replace(/[єε]/g, 'ɛ')
+		.replaceAll("'", 'ˈ')
+		.replace(/[.,]/g, 'ˌ')
+		.replaceAll(':', 'ː');
+	return /^[\p{Script=Latin}\p{M}θˈˌː()\- ]+$/u.test(phonetic) ? phonetic : '';
 }
 
 type Row = {
 	word: string;
+	phonetic: string;
 	translation: string;
 	/** Pairs such as ['p', 'ran']. '0' names the lemma and '1' describes this form of it. */
 	exchange: [kind: string, word: string][];
@@ -155,7 +175,12 @@ function parseCsv(csv: string): Row[] {
 		if (index === -1) throw new Error(`ECDICT has no column named ${name}`);
 		return index;
 	};
-	const [word, translation, exchange] = ['word', 'translation', 'exchange'].map(column);
+	const [word, phonetic, translation, exchange] = [
+		'word',
+		'phonetic',
+		'translation',
+		'exchange',
+	].map(column);
 	const lists = ['tag', 'collins', 'oxford'].map(column);
 	const ranks = ['frq', 'bnc'].map(column);
 
@@ -164,6 +189,7 @@ function parseCsv(csv: string): Row[] {
 		if (fields.length !== columns.length) throw new Error(`Unexpected ECDICT row: ${line}`);
 		return {
 			word: normalizeTerm(fields[word!]!),
+			phonetic: parsePhonetic(fields[phonetic!]!),
 			translation: fields[translation!]!,
 			exchange: fields[exchange!]!
 				.split('/')

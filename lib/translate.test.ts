@@ -16,6 +16,7 @@ const DICTIONARY: Dictionary = {
 		am: [{ pos: 'v', terms: ['是'] }],
 	},
 	forms: { ran: 'run', gave: 'give' },
+	phonetics: { run: 'rʌn', ran: 'ræn' },
 };
 
 function translatorWith(answer: () => Promise<string>, loadDictionary = async () => DICTIONARY) {
@@ -58,13 +59,25 @@ test('leaves out the inflection note of the lemma', async () => {
 	});
 });
 
+test('gives an inflection its own phonetic and names its lemma', async () => {
+	const { translate } = translatorWith(async () => '');
+	expect(await translate('ran')).toMatchObject({ value: { phonetic: 'ræn', lemma: 'run' } });
+});
+
 test('gives other text to the model as it is', async () => {
-	const { model, translate } = translatorWith(async () => ' 他跑了。 ');
+	const { model, translate } = translatorWith(async () => ' 他跑了。 他停了。 ');
 	expect(await translate('He ran.')).toEqual({
 		ok: true,
-		value: { translation: '他跑了。', senses: [] },
+		value: { translation: '他跑了。他停了。', senses: [] },
 	});
 	expect(model).toHaveBeenCalledWith('He ran.');
+});
+
+test('writes full-width marks after Chinese only', async () => {
+	const { translate } = translatorWith(async () => '哇, 你看那個! 比數是 3:2, 對吧?');
+	expect(await translate('Wow, look at that.')).toMatchObject({
+		value: { translation: '哇，你看那個！比數是 3:2, 對吧？' },
+	});
 });
 
 test('reports an empty answer from the model', async () => {

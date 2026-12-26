@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { hasLatinLetters, normalizeTerm, sentenceAround, splitAtTerm } from './text';
+import { hasLatinLetters,
+	isEnglishProse,
+	normalizeTerm,
+	sentenceAround,
+	splitAtTerm,
+	splitIntoParts,
+} from './text';
 
 function sentenceFor(text: string, selected: string) {
 	const start = text.indexOf(selected);
@@ -67,4 +73,25 @@ describe('splitAtTerm', () => {
 	test('returns null when the sentence does not contain the term', () => {
 		expect(splitAtTerm('Nothing here.', 'fox')).toBeNull();
 	});
+});
+
+describe('splitIntoParts', () => {
+	test('breaks between sentences', () => {
+		expect(splitIntoParts('One two. Three four. Five.', 21)).toEqual(['One two. Three four.', 'Five.']);
+	});
+
+	test('cuts a sentence that is too long by itself and loses nothing', () => {
+		const parts = splitIntoParts('a'.repeat(25), 10);
+		expect(parts.map((part) => part.length)).toEqual([10, 10, 5]);
+	});
+});
+
+test.each([
+	['The new law was struck down.', true],
+	['Sign in', false],
+	['$1,299', false],
+	['這是一段中文 with a few English words', false],
+	['這個模型叫做 Claude Opus 而且它在這裡表現得很好，比其他模型都還要好得多了', false],
+])('isEnglishProse(%j) is %s', (text, expected) => {
+	expect(isEnglishProse(text)).toBe(expected);
 });
