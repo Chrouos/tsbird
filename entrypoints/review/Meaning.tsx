@@ -1,6 +1,7 @@
-import type { Context, Word } from '@/lib/db';
+import { meaningOf, type Context, type Word } from '@/lib/db';
 import { senseLines } from '@/lib/senses';
 import { splitAtTerm } from '@/lib/text';
+import type { Sense } from '@/lib/translate';
 
 /** Zero width. Without it, a meaning wider than its word stretches the word's underline. */
 const WORD_JOINER = '\u2060';
@@ -39,18 +40,23 @@ export function MarkedSentence({
 export function Meaning({ word }: { word: Word }) {
 	return (
 		<>
-			<p className="translation">{word.translation}</p>
-			{word.senses.length > 0 && (
-				<dl className="senses">
-					{senseLines(word.senses).map(({ label, terms }) => (
-						<div key={label}>
-							<dt>{label}</dt>
-							<dd>{terms}</dd>
-						</div>
-					))}
-				</dl>
-			)}
+			<p className="translation">{meaningOf(word)}</p>
+			<Senses senses={word.senses} />
 		</>
+	);
+}
+
+export function Senses({ senses }: { senses: Sense[] }) {
+	if (senses.length === 0) return null;
+	return (
+		<dl className="senses">
+			{senseLines(senses).map(({ label, terms }) => (
+				<div key={label}>
+					<dt>{label}</dt>
+					<dd>{terms}</dd>
+				</div>
+			))}
+		</dl>
 	);
 }
 

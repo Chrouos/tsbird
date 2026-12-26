@@ -1,0 +1,128 @@
+body {
+	width: 320px;
+	background: var(--surface);
+	font-size: 15px;
+}
+
+.popup {
+	display: grid;
+	gap: 12px;
+	width: auto;
+	margin: 0;
+	padding: 14px 16px 16px;
+}
+
+.popup-header,
+.row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.popup button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	border-radius: 12px;
+}
+
+.quick {
+	display: grid;
+	padding: 4px 12px;
+	border-radius: 14px;
+	background: var(--page);
+}
+
+.quick svg {
+	flex: none;
+	color: var(--accent);
+}
+
+.quick .row {
+	min-height: 44px;
+}
+
+.quick .row + .row {
+	border-top: 1px solid var(--line);
+}
+
+.quick .row span {
+	flex: 1;
+}
+
+.row {
+	min-height: 36px;
+	cursor: pointer;
+}
+
+.site {
+	padding: 10px 12px;
+	border-radius: 14px;
+	background: var(--page);
+}
+
+.site span {
+	display: grid;
+	min-width: 0;
+}
+
+.site strong {
+	overflow: hidden;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.note {
+	font-size: 13px;
+}
+
+.popup .translate {
+	min-height: 44px;
+	font-weight: 600;
+}
+
+.popup .translate:disabled {
+	cursor: default;
+	opacity: 0.5;
+}
+
+.pair {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+}
+
+.pair button:disabled {
+	cursor: default;
+	opacity: 0.5;
+}
+
+.quick .toggle:disabled {
+	cursor: default;
+	opacity: 0.5;
+}
+
+.study {
+	display: grid;
+	gap: 10px;
+	padding-top: 14px;
+	border-top: 1px solid var(--line);
+}
+
+.study p {
+	display: grid;
+}
+
+.study strong {
+	font-weight: 600;
+}
+
+.popup .panel-button {
+	min-height: 36px;
+	margin-left: auto;
+	padding-block: 2px;
+	font-size: 14px;
+}

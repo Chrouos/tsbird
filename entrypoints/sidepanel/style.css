@@ -1,0 +1,122 @@
+body {
+	min-width: 300px;
+	font-size: 15px;
+}
+
+header,
+main {
+	width: auto;
+	margin: 0;
+	padding: 14px 16px;
+}
+
+header {
+	position: sticky;
+	z-index: 1;
+	top: 0;
+	flex-wrap: wrap;
+	gap: 12px;
+	padding-bottom: 0;
+	border-bottom: 1px solid var(--line);
+	background: var(--surface);
+}
+
+header > button {
+	min-height: 34px;
+	padding-block: 2px;
+	border-radius: 10px;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+nav {
+	width: 100%;
+	gap: 0;
+}
+
+nav button,
+nav button:hover:enabled {
+	flex: 1;
+	border: 0;
+	border-bottom: 3px solid transparent;
+	border-radius: 0;
+	background: none;
+	color: var(--muted);
+}
+
+nav button:hover:enabled {
+	color: var(--ink);
+}
+
+nav button[aria-pressed='true'],
+nav button[aria-pressed='true']:hover {
+	border-color: var(--accent);
+	color: var(--accent);
+	font-weight: 600;
+}
+
+.search {
+	width: 100%;
+	margin-bottom: 10px;
+}
+
+.none {
+	padding-block: 24px;
+	text-align: center;
+}
+
+.words {
+	padding: 0 14px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: var(--surface);
+	list-style: none;
+}
+
+.words:empty {
+	display: none;
+}
+
+.words li {
+	padding-block: 12px;
+	overflow-wrap: anywhere;
+}
+
+.words li + li {
+	border-top: 1px solid var(--line);
+}
+
+.word-head {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.word-head strong {
+	font-size: 17px;
+	font-weight: 600;
+}
+
+.word-head .learned {
+	min-height: 30px;
+	margin-left: auto;
+	padding-inline: 10px;
+	font-size: 13px;
+}
+
+.word-context,
+.word-context .sentence {
+	color: var(--muted);
+	font-size: 15px;
+	line-height: 1.55;
+}
+
+.settings fieldset {
+	padding-inline: 14px;
+	border-radius: 14px;
+}
+
+.settings h1 {
+	display: none;
+}

@@ -1,14 +1,22 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Grade } from 'ts-fsrs';
 import { useEffect, useEffectEvent, useState } from 'react';
-import { reviewQueue, type Word } from '@/lib/db';
+import { db, meaningOf, reviewQueue, type Word } from '@/lib/db';
+import { isLearned } from '@/lib/mastery';
 import { formatDuration } from '@/lib/duration';
+import { isQuizzable } from '@/lib/quiz';
 import { gradeWord, previewGrades } from '@/lib/schedule';
-import { EmptyDictionary } from './Dictionary';
+import { EmptyDictionary, LearnedButton } from './Dictionary';
 import { MarkedSentence, Meaning, Source } from './Meaning';
+import { Quiz } from './Quiz';
+import { SpeakButton } from './SpeakButton';
+import { Perch } from './Sparrow';
 
 const GRADE_LABELS: Record<Grade, string> = { 1: '忘記', 2: '困難', 3: '記得', 4: '簡單' };
 const CLOCK_MS = 5_000;
+const MODES = { quiz: '測驗', cards: '翻卡' };
+type Mode = keyof typeof MODES;
+const MODE_KEY = 'review-mode';
 
 export function Review() {
 	const [tick, setTick] = useState(0);
@@ -18,20 +26,85 @@ export function Review() {
 	}, []);
 	// Words become due as time passes, which changes nothing in the database.
 	const queue = useLiveQuery(() => reviewQueue(), [tick]);
+	const words = useLiveQuery(() => db.words.toArray());
+	const [mode, setMode] = useState<Mode>(() =>
+		localStorage.getItem(MODE_KEY) === 'cards' ? 'cards' : 'quiz',
+	);
+	/** An answered question stays until 下一題, although its word has left the queue. */
+	const [answered, setAnswered] = useState<Word | null>(null);
+	const [score, setScore] = useState({ right: 0, total: 0 });
 
-	if (!queue) return null;
-	const [word] = queue.due;
-	if (word) return <Flashcard key={`${word.id} ${word.dueAt}`} word={word} left={queue.due.length} />;
-	if (queue.nextDueAt === null) return <EmptyDictionary />;
+	if (!queue || !words) return null;
+	const word = answered ?? queue.due[0];
+	if (!word) {
+		if (words.length === 0) return <EmptyDictionary />;
+		const learned = words.filter(isLearned).length;
+		return (
+			<div className="message">
+				<Perch />
+				<h1>目前沒有要複習的單字</h1>
+				{score.total > 0 && (
+					<p>
+						這次測驗答對 {score.right} 題，共 {score.total} 題。
+					</p>
+				)}
+				{queue.nextDueAt !== null && (
+					<p>下一個單字在 {formatDuration(queue.nextDueAt - Date.now())}後複習。</p>
+				)}
+				<p>
+					學習中 {words.length - learned} 個，已學會 {learned} 個。
+				</p>
+				<a className="button" href="#dictionary">
+					查看字典
+				</a>
+			</div>
+		);
+	}
+
+	const left = queue.due.filter(({ id }) => id !== word.id).length + 1;
+	const key = `${word.id} ${word.dueAt}`;
 	return (
-		<div className="message">
-			<h1>目前沒有要複習的單字</h1>
-			<p>下一個單字在 {formatDuration(queue.nextDueAt - Date.now())}後複習。</p>
-		</div>
+		<>
+			<div className="review-bar">
+				<p className="count">還有 {left} 個</p>
+				<div className="modes" role="group" aria-label="複習方式">
+					{(Object.keys(MODES) as Mode[]).map((name) => (
+						<button
+							key={name}
+							type="button"
+							aria-pressed={mode === name}
+							onClick={(event) => {
+								// After a mouse click, Space must reach the card and not this button.
+								if (event.detail > 0) event.currentTarget.blur();
+								localStorage.setItem(MODE_KEY, name);
+								setMode(name);
+								setAnswered(null);
+							}}
+						>
+							{MODES[name]}
+						</button>
+					))}
+				</div>
+			</div>
+			{mode === 'quiz' && isQuizzable(word) ? (
+				<Quiz
+					key={key}
+					word={word}
+					words={words}
+					onAnswer={(isRight) => {
+						setAnswered(word);
+						setScore(({ right, total }) => ({ right: right + Number(isRight), total: total + 1 }));
+					}}
+					onNext={() => setAnswered(null)}
+				/>
+			) : (
+				<Flashcard key={key} word={word} />
+			)}
+		</>
 	);
 }
 
-function Flashcard({ word, left }: { word: Word; left: number }) {
+function Flashcard({ word }: { word: Word }) {
 	const [answeredAt, setAnsweredAt] = useState<Date | null>(null);
 	const [failed, setFailed] = useState(false);
 	const context = word.contexts.at(-1);
@@ -63,20 +136,27 @@ function Flashcard({ word, left }: { word: Word; left: number }) {
 
 	return (
 		<article className="flashcard">
-			<p className="count">還有 {left} 個</p>
-			<h1 lang="en">{word.term}</h1>
+			<div className="card-term">
+				<h1 lang="en">{word.term}</h1>
+				<SpeakButton text={word.term} />
+				{word.phonetic && <span className="muted">/{word.phonetic}/</span>}
+			</div>
 			{context && (
 				<MarkedSentence
 					sentence={context.sentence}
 					term={word.term}
-					meaning={answeredAt ? word.translation : undefined}
+					meaning={answeredAt ? meaningOf(word) : undefined}
 				/>
 			)}
 			<div className="answer" aria-live="polite">
 				{answeredAt && (
 					<>
 						<Meaning word={word} />
+						{context?.translation && <p className="muted">{context.translation}</p>}
 						{context && <Source context={context} />}
+						<p>
+							<LearnedButton word={word} />
+						</p>
 					</>
 				)}
 			</div>

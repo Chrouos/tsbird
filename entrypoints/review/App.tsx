@@ -1,31 +1,56 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { View } from '@/lib/messages';
 import { Dictionary } from './Dictionary';
 import { Review } from './Review';
+import { Settings } from './Settings';
+import { useMarkStyle, useWords } from './shared';
+import { Perch } from './Sparrow';
+import { StyleSettings } from './StyleSettings';
 
-const VIEWS = { review: '複習', dictionary: '字典' };
-type View = keyof typeof VIEWS;
+const VIEWS: Record<View, string> = { review: '複習', dictionary: '字典', settings: '設定' };
+
+/** The view is in the address, so the popup can open one and a reload stays on it. */
+function viewInAddress(): View {
+	const name = location.hash.slice(1);
+	return Object.hasOwn(VIEWS, name) ? (name as View) : 'review';
+}
 
 export function App() {
-	const [view, setView] = useState<View>('review');
-	const tab = (name: View) => (
-		<button
-			type="button"
-			aria-current={view === name ? 'page' : undefined}
-			onClick={() => setView(name)}
-		>
-			{VIEWS[name]}
-		</button>
-	);
+	const [view, setView] = useState<View>(viewInAddress);
+	useEffect(() => {
+		const update = () => setView(viewInAddress());
+		window.addEventListener('hashchange', update);
+		return () => window.removeEventListener('hashchange', update);
+	}, []);
+
+	const { due } = useWords();
+	useMarkStyle();
+
 	return (
 		<>
 			<header>
-				<span className="brand">tsbird</span>
+				<a className="brand" href="#review">
+					<Perch />
+					tsbird
+				</a>
 				<nav aria-label="主選單">
-					{tab('review')}
-					{tab('dictionary')}
+					{(Object.keys(VIEWS) as View[]).map((name) => (
+						<a key={name} href={`#${name}`} aria-current={view === name ? 'page' : undefined}>
+							{VIEWS[name]}{' '}
+							{name === 'review' && due ? <span className="badge">{due}</span> : null}
+						</a>
+					))}
 				</nav>
 			</header>
-			<main>{view === 'review' ? <Review /> : <Dictionary />}</main>
+			<main className={view === 'dictionary' ? 'wide' : undefined}>
+				{view === 'review' && <Review />}
+				{view === 'dictionary' && <Dictionary />}
+				{view === 'settings' && (
+					<Settings>
+						<StyleSettings />
+					</Settings>
+				)}
+			</main>
 		</>
 	);
 }
