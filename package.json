@@ -17,6 +17,7 @@
 		"e2e": "pnpm build && node e2e/run.ts"
 	},
 	"dependencies": {
+		"@anthropic-ai/sdk": "^1.25.0",
 		"dexie": "^4.4.7",
 		"dexie-react-hooks": "^4.4.0",
 		"react": "^19.3.1",

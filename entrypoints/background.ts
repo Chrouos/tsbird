@@ -7,10 +7,11 @@ import {
 	wordStatus,
 	type NewWord,
 } from '@/lib/db';
+import { loadEngine } from '@/lib/engine';
 import { reconnectOpenPages } from '@/lib/reconnect';
 import { publishVocabulary } from '@/lib/vocabulary-store';
 import { normalizeTerm } from '@/lib/text';
-import { sendToPage, type Message, type OfflineRequest, type Reply, type View } from '@/lib/messages';
+import { sendToPage, type Message, type OffscreenRequest, type Reply, type View } from '@/lib/messages';
 
 const DUE_ALARM = 'due';
 
@@ -35,7 +36,7 @@ export default defineBackground(() => {
 function handle(message: Message): Promise<Reply<Message['type']>> {
 	switch (message.type) {
 		case 'translate':
-			return askOffline({ type: 'translateOffline', text: message.text });
+			return translate(message.text, message.title);
 		case 'explain':
 			return explain(message.term, message.sentence);
 		case 'wordStatus':
@@ -77,8 +78,12 @@ async function changeLearned(term: string, learned: boolean): Promise<Reply<'set
 	}
 }
 
-function explain(term: string, sentence: string): Promise<Reply<'explain'>> {
-	return askOffline({ type: 'explainOffline', term, sentence });
+async function translate(text: string, title?: string): Promise<Reply<'translate'>> {
+	return askOffscreen({ type: 'translateOffscreen', text, title, engine: await loadEngine() });
+}
+
+async function explain(term: string, sentence: string): Promise<Reply<'explain'>> {
+	return askOffscreen({ type: 'explainOffscreen', term, sentence, engine: await loadEngine() });
 }
 
 async function findStatus(term: string): Promise<Reply<'wordStatus'>> {
@@ -90,8 +95,8 @@ async function findStatus(term: string): Promise<Reply<'wordStatus'>> {
 	}
 }
 
-async function askOffline<Kind extends 'translate' | 'explain'>(
-	request: Extract<OfflineRequest, { type: `${Kind}Offline` }>,
+async function askOffscreen<Kind extends 'translate' | 'explain'>(
+	request: Extract<OffscreenRequest, { type: `${Kind}Offscreen` }>,
 ): Promise<Reply<Kind>> {
 	try {
 		// The document may close itself while the first message is on its way.
@@ -102,7 +107,7 @@ async function askOffline<Kind extends 'translate' | 'explain'>(
 	}
 }
 
-async function sendOffscreen(request: OfflineRequest) {
+async function sendOffscreen(request: OffscreenRequest) {
 	await openOffscreen();
 	return browser.runtime.sendMessage(request);
 }
@@ -120,7 +125,7 @@ async function createOffscreen() {
 	await browser.offscreen.createDocument({
 		url: '/offscreen.html',
 		reasons: ['WORKERS'],
-		justification: 'Runs the offline translation model in a worker.',
+		justification: 'Runs the translation model in a worker.',
 	});
 }
 

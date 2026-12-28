@@ -1,12 +1,15 @@
 import { setPreference, watchPreferences, type Preference, type Preferences } from '@/lib/preferences';
 import { useEffect, useState, type ReactNode } from 'react';
+import { EngineSettings } from './EngineSettings';
+import { Icon, type IconName } from './Icon';
 import { SiteSettings } from './SiteSettings';
 
 type Control = { name: Preference; label: string; hint?: string };
 
-const groups: { title: string; controls: Control[] }[] = [
+const groups: { title: string; icon: IconName; controls: Control[] }[] = [
 	{
 		title: '字典裡的單字',
+		icon: 'marker',
 		controls: [
 			{
 				name: 'markWords',
@@ -17,6 +20,7 @@ const groups: { title: string; controls: Control[] }[] = [
 	},
 	{
 		title: '查單字',
+		icon: 'search',
 		controls: [
 			{ name: 'selectionToolbar', label: '選取文字時顯示工具列' },
 			{
@@ -33,6 +37,7 @@ const groups: { title: string; controls: Control[] }[] = [
 	},
 	{
 		title: '翻譯顯示',
+		icon: 'translate',
 		controls: [
 			{
 				name: 'inlineTranslation',
@@ -44,6 +49,7 @@ const groups: { title: string; controls: Control[] }[] = [
 	},
 	{
 		title: 'Netflix 和 YouTube 字幕',
+		icon: 'captions',
 		controls: [
 			{
 				name: 'subtitleWords',
@@ -59,7 +65,7 @@ const groups: { title: string; controls: Control[] }[] = [
 	},
 ];
 
-/** The children come first, below the heading. */
+/** The children come after the engine and before the switches. */
 export function Settings({ children }: { children?: ReactNode }) {
 	const [preferences, setPreferences] = useState<Preferences | null>(null);
 	const [pending, setPending] = useState<Partial<Record<Preference, boolean>>>({});
@@ -86,12 +92,16 @@ export function Settings({ children }: { children?: ReactNode }) {
 	return (
 		<section className="settings" aria-labelledby="settings-heading">
 			<h1 id="settings-heading">設定</h1>
+			<EngineSettings />
 			{children}
 			{!preferences && !error && <p role="status">讀取設定中…</p>}
 			{preferences &&
-				groups.map(({ title, controls }) => (
+				groups.map(({ title, icon, controls }) => (
 					<fieldset key={title}>
-						<legend>{title}</legend>
+						<legend>
+							<Icon name={icon} />
+							{title}
+						</legend>
 						{controls.map(({ name, label, hint }) => (
 							<div className="setting" key={name}>
 								<label>

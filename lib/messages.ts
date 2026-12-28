@@ -1,11 +1,12 @@
 import { browser } from 'wxt/browser';
 import type { Explanation } from './context';
 import type { NewWord, WordStatus } from './db';
+import type { Engine } from './engine';
 import type { Result } from './result';
 import type { TranslateError, Translation } from './translate';
 
 export type Message =
-	| { type: 'translate'; text: string }
+	| { type: 'translate'; text: string; title?: string }
 	| { type: 'explain'; term: string; sentence: string }
 	| { type: 'wordStatus'; term: string }
 	| { type: 'setLearned'; term: string; learned: boolean }
@@ -19,9 +20,9 @@ export type PageRequest = { type: 'pageTranslation'; action: 'read' | 'toggle' }
 export type PageState = { siteEnabled: boolean; translated: boolean };
 
 /** Sent by the background. Only the offscreen document answers it. */
-export type OfflineRequest =
-	| { type: 'translateOffline'; text: string }
-	| { type: 'explainOffline'; term: string; sentence: string };
+export type OffscreenRequest =
+	| { type: 'translateOffscreen'; text: string; title?: string; engine: Engine }
+	| { type: 'explainOffscreen'; term: string; sentence: string; engine: Engine };
 
 export type MessageError = TranslateError | 'storage' | 'disconnected';
 

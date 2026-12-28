@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { createHash, X509Certificate } from 'node:crypto';
 import { constants } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
+import { createServer as createSecureServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -13,9 +16,9 @@ declare const chrome: typeof browser;
 
 const here = import.meta.dirname;
 const shotsDir = process.env.SHOTS_DIR;
-/** `node e2e/run.ts words`, `pages` or `videos` runs one part. The parts share nothing, so all can run at once. */
+/** `node e2e/run.ts words`, `pages`, `videos` or `engines` runs one part. The parts share nothing, so all can run at once. */
 const parts = process.argv.slice(2);
-const runs = (part: 'words' | 'pages' | 'videos') => parts.length === 0 || parts.includes(part);
+const runs = (part: 'words' | 'pages' | 'videos' | 'engines') => parts.length === 0 || parts.includes(part);
 
 const server = createServer(async (request, response) => {
 	const isCss = request.url === '/hostile.css';
@@ -27,6 +30,8 @@ await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 const articleUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
 
 const temporary = await mkdtemp(path.join(tmpdir(), 'tsbird-e2e-'));
+/** Stands in for Anthropic, so no test needs a key or sends anything away. */
+const claude = await startClaude();
 // A copy, because some steps damage files of the extension.
 const extension = path.join(temporary, 'extension');
 await cp(path.join(here, '../.output/chrome-mv3'), extension, {
@@ -42,6 +47,8 @@ const context = await chromium.launchPersistentContext(path.join(temporary, 'pro
 		`--disable-extensions-except=${extension}`,
 		`--load-extension=${extension}`,
 		`--log-net-log=${networkLog}`,
+		`--host-resolver-rules=MAP api.anthropic.com:443 127.0.0.1:${claude.port}`,
+		`--ignore-certificate-errors-spki-list=${claude.fingerprint}`,
 	],
 });
 // The first translation loads the model.
@@ -988,6 +995,17 @@ try {
 			const back = await boxOf(caption);
 			assert(Math.abs(back.x - before.x) <= 1 && Math.abs(back.y - before.y) <= 1);
 
+			const say = (text: string) => own.evaluate((line, text) => (line.textContent = text), text);
+			await say('這些我們也是說他的是成癮行為');
+			await caption.waitFor({ state: 'hidden' });
+			assert.equal(await own.evaluate((element) => getComputedStyle(element).opacity), '1');
+			await video.getByText('現在的字幕已經是中文').waitFor();
+			assert.equal(await video.getByRole('button', { name: '縮小中文大小' }).count(), 0);
+			await shoot(video, `subtitles-chinese-${name.toLowerCase()}`);
+			await say('Superior agility.');
+			await caption.waitFor();
+			await video.getByRole('button', { name: '縮小中文大小' }).waitFor();
+
 			await video.getByRole('switch', { name: '點單字查意思' }).click();
 			await video.getByRole('switch', { name: '中文字幕' }).click();
 			await caption.waitFor({ state: 'hidden' });
@@ -1004,6 +1022,66 @@ try {
 
 	}
 
+	if (runs('engines')) {
+	await step("without Chrome's languages the packaged model still answers", async () => {
+		await background.evaluate(() => chrome.storage.local.set({ engine: 'chrome' }));
+		await article.bringToFront();
+		await select('#second');
+		await inToolbar('翻譯整段').click();
+		const translated = article.locator('tsbird-translation[data-state="done"]');
+		await translated.waitFor();
+		assert.match(await translated.locator('span').innerText(), /\p{Script=Han}{4}/u);
+		await select('#second');
+		await inToolbar('翻譯整段').click();
+		await background.evaluate(() => chrome.storage.local.remove('engine'));
+		assert.equal(claude.requests.length, 0);
+	});
+
+	await step('Claude is used only after a key was accepted, and failures say what to do', async () => {
+		const settings = await context.newPage();
+		await settings.goto(new URL('/review.html#settings', background.url()).href);
+		await settings.getByLabel('Claude（Haiku 5.5）').check();
+		const key = settings.getByLabel('Claude API 金鑰');
+		await shoot(settings, 'engine-key');
+		const check = settings.getByRole('button', { name: '檢查並使用 Claude' });
+		await key.fill('wrong');
+		await check.click();
+		await settings.getByText('Claude 不接受這組金鑰').waitFor();
+		assert.equal(await background.evaluate(async () => (await chrome.storage.local.get('engine')).engine), undefined);
+		await key.fill(claude.key);
+		await check.click();
+		await settings.getByText(`結尾 ${claude.key.slice(-4)}`).waitFor();
+		await shoot(settings, 'engine-claude');
+		const stored = await background.evaluate(() => chrome.storage.local.get(null));
+		assert.equal(stored.engine, 'claude');
+		assert(!JSON.stringify(stored).includes(claude.key), 'pages could read the key');
+
+		await article.bringToFront();
+		await select('#second');
+		await inToolbar('翻譯').click();
+		await article.getByRole('button', { name: '一絲不苟的' }).waitFor();
+		await article.keyboard.press('Escape');
+
+		claude.failWith(429);
+		await select('#sentence');
+		await inToolbar('翻譯整段').click();
+		const failed = article.locator('#sentence tsbird-translation[data-state="failed"] button');
+		await failed.getByText('用量到了上限').waitFor();
+		claude.failWith(null);
+		await failed.click();
+		await article.locator('#sentence tsbird-translation').getByText('Claude 的翻譯').waitFor();
+		const asked = claude.requests.at(-1);
+		assert.equal(asked.model, 'claude-haiku-5-5');
+		assert.match(asked.messages[0].content, /A walk in the old library.*struck down/s);
+
+		await settings.bringToFront();
+		await settings.getByRole('button', { name: '刪除金鑰' }).click();
+		await settings.getByText('已儲存金鑰').waitFor({ state: 'detached' });
+		assert.equal(await settings.getByLabel('內建離線模型').isChecked(), true);
+		await settings.close();
+	});
+	}
+
 	assert.deepEqual(problems, []);
 
 	await step('the extension used no network, and open pages keep working after its reload', async () => {
@@ -1012,7 +1090,11 @@ try {
 		await background.evaluate((url) => fetch(url, { mode: 'no-cors' }), control);
 		await reloadUnderOpenPage();
 		await context.close();
-		assert.deepEqual(await requestsFrom('chrome-extension://'), [control]);
+		const sent = await requestsFrom('chrome-extension://');
+		assert.deepEqual(
+			sent.filter((url) => !(runs('engines') && url.startsWith('https://api.anthropic.com/v1/'))),
+			[control],
+		);
 		// Requests by the content script count as requests by the page.
 		const byPage = await requestsFrom(articleUrl);
 		assert.deepEqual(
@@ -1024,7 +1106,66 @@ try {
 } finally {
 	await context.close();
 	server.close();
+	claude.close();
 	await rm(temporary, { recursive: true, force: true });
+}
+
+async function startClaude() {
+	const files = { key: path.join(temporary, 'key.pem'), cert: path.join(temporary, 'cert.pem') };
+	execFileSync(
+		'openssl',
+		`req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=api.anthropic.com -keyout ${files.key} -out ${files.cert}`.split(' '),
+		{ stdio: 'ignore' },
+	);
+	const cert = await readFile(files.cert);
+	const publicKey = new X509Certificate(cert).publicKey.export({ type: 'spki', format: 'der' });
+	const key = 'sk-ant-test-0000';
+	const requests: any[] = [];
+	let failure: number | null = null;
+	const secure = createSecureServer({ key: await readFile(files.key), cert }, async (request, response) => {
+		response.setHeader('Access-Control-Allow-Origin', '*');
+		response.setHeader('Access-Control-Allow-Headers', '*');
+		response.setHeader('Content-Type', 'application/json');
+		if (request.method === 'OPTIONS') return void response.end();
+		const reply = (status: number, body: unknown) => {
+			response.statusCode = status;
+			response.end(JSON.stringify(body));
+		};
+		let body = '';
+		for await (const chunk of request) body += chunk;
+		const isKnown = request.headers.authorization === `Bearer ${key}`;
+		const status = isKnown ? failure : 401;
+		if (status) {
+			// Keeps the client from waiting before it tries again.
+			response.setHeader('retry-after-ms', '1');
+			reply(status, { type: 'error', error: { type: 'test_error', message: 'test' } });
+			return;
+		}
+		if (request.method === 'GET') return reply(200, { type: 'model', id: 'claude-haiku-5-5' });
+		const asked = JSON.parse(body);
+		requests.push(asked);
+		const text = asked.output_config.format
+			? JSON.stringify({ sentence: '一絲不苟的檔案管理員保留了每一頁。', meaning: '一絲不苟的' })
+			: 'Claude 的翻譯';
+		reply(200, {
+			id: 'msg_test',
+			type: 'message',
+			role: 'assistant',
+			model: asked.model,
+			content: [{ type: 'thinking', thinking: '', signature: 'x' }, { type: 'text', text }],
+			stop_reason: 'end_turn',
+			usage: { input_tokens: 1, output_tokens: 1 },
+		});
+	});
+	await new Promise<void>((resolve) => secure.listen(0, '127.0.0.1', resolve));
+	return {
+		key,
+		requests,
+		port: (secure.address() as AddressInfo).port,
+		fingerprint: createHash('sha256').update(publicKey).digest('base64'),
+		failWith: (status: number | null) => (failure = status),
+		close: () => secure.close(),
+	};
 }
 
 /** The script in an open page outlives its extension. The new one must take over without an error. */

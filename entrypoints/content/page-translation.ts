@@ -1,3 +1,4 @@
+import type { Engine } from '@/lib/engine';
 import { send } from '@/lib/messages';
 import { collapseWhitespace, isEnglishProse, splitIntoParts, withoutListMarker } from '@/lib/text';
 import {
@@ -5,6 +6,7 @@ import {
 	translationDeclarations,
 	type TranslationStyle,
 } from '@/lib/translation-style';
+import { ERROR_TEXT } from './error-text';
 import { nearestBlock } from './selection';
 
 const TAG = 'tsbird-translation';
@@ -18,13 +20,25 @@ const SKIPPED = [
 	'.notranslate, [translate="no"]',
 ].join(', ');
 const PART_LENGTH = 600;
-/** The model answers one text at a time. A short queue lets a clicked word in between. */
+/** A model on this computer answers one text at a time. A short queue lets a clicked word in between. */
 const CONCURRENCY = 2;
+const CONCURRENCY_ONLINE = 6;
 const RESCAN_MS = 400;
 const AHEAD = '400px';
 
 type Entry = { text: string; host: HTMLElement | null };
 type Block = { text: string; last: Node };
+
+/** Apart from the style of the reader, so changing that starts no animation again. */
+const motionSheet = new CSSStyleSheet();
+motionSheet.replaceSync(`
+	@media (prefers-reduced-motion: no-preference) {
+		.pending { animation: wait 700ms ease-in-out infinite alternate; }
+		.done { animation: arrive 260ms ease-out; }
+	}
+	@keyframes wait { to { opacity: 0.2; } }
+	@keyframes arrive { from { opacity: 0; } }
+`);
 
 /** Writes a Chinese translation under each English paragraph, as the reader gets near it. */
 export class PageTranslation {
@@ -34,6 +48,7 @@ export class PageTranslation {
 	#entries = new Map<Element, Entry>();
 	#queue = new Set<Element>();
 	#running = 0;
+	#concurrency = CONCURRENCY;
 	#rescan: number | undefined;
 	#near = new IntersectionObserver((changes) => this.#onNear(changes), { rootMargin: AHEAD });
 	#changes = new MutationObserver((records) => {
@@ -49,6 +64,14 @@ export class PageTranslation {
 
 	constructor() {
 		this.restyle(DEFAULT_TRANSLATION_STYLE);
+	}
+
+	/** Translates again what is shown, because another engine says it differently. */
+	changeEngine(engine: Engine) {
+		this.#concurrency = engine === 'claude' ? CONCURRENCY_ONLINE : CONCURRENCY;
+		if (!this.#active) return;
+		this.stop();
+		this.start();
 	}
 
 	restyle(style: TranslationStyle) {
@@ -138,7 +161,7 @@ export class PageTranslation {
 
 	#next() {
 		for (const block of this.#queue) {
-			if (this.#running >= CONCURRENCY) return;
+			if (this.#running >= this.#concurrency) return;
 			this.#queue.delete(block);
 			this.#near.unobserve(block);
 			this.#running++;
@@ -154,7 +177,7 @@ export class PageTranslation {
 		const last = entry && collectBlocks(block).get(block)?.last;
 		if (!entry || !last) return;
 
-		const { host, show } = createTranslation(this.#sheet);
+		const { host, show } = createTranslation([this.#sheet, motionSheet]);
 		entry.host?.remove();
 		entry.host = host;
 		// Next to text in a flex row, the translation would become another column.
@@ -164,10 +187,11 @@ export class PageTranslation {
 
 		const translated: string[] = [];
 		for (const text of splitIntoParts(withoutListMarker(entry.text), PART_LENGTH)) {
-			const result = await send({ type: 'translate', text });
+			const result = await send({ type: 'translate', text, title: document.title });
 			if (this.#entries.get(block) !== entry || entry.host !== host) return;
 			if (!result.ok && result.error !== 'no-translation') {
-				show('沒有翻出來，點一下重試', 'failed', () => this.#enqueue(block));
+				const reason = result.error.startsWith('claude-') ? ERROR_TEXT[result.error] : '沒有翻出來。';
+				show(`${reason}點一下重試`, 'failed', () => this.#enqueue(block));
 				return;
 			}
 			if (result.ok) translated.push(result.value.translation);
@@ -214,7 +238,7 @@ function collectBlocks(root: Element): Map<Element, Block> {
 	return blocks;
 }
 
-function createTranslation(sheet: CSSStyleSheet) {
+function createTranslation(sheets: CSSStyleSheet[]) {
 	const host = document.createElement(TAG);
 	host.lang = 'zh-Hant';
 	// Inline and important, so the page's own rules cannot hide or shrink it.
@@ -229,7 +253,7 @@ function createTranslation(sheet: CSSStyleSheet) {
 		host.style.setProperty(name, value, 'important');
 	}
 	const root = host.attachShadow({ mode: 'open' });
-	root.adoptedStyleSheets = [sheet];
+	root.adoptedStyleSheets = sheets;
 	return {
 		host,
 		show(text: string, state: 'pending' | 'done' | 'failed', onRetry?: () => void) {

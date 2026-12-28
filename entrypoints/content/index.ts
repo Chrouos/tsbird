@@ -1,6 +1,7 @@
 import type { PageRequest, PageState } from '@/lib/messages';
 import { DEFAULT_PREFERENCES, watchPreferences, type Preference } from '@/lib/preferences';
 import { Vocabulary, type Entry } from '@/lib/vocabulary';
+import { watchEngine } from '@/lib/engine';
 import { watchStyle } from '@/lib/mark-style';
 import { watchTranslationStyle } from '@/lib/translation-style';
 import { watchVocabulary } from '@/lib/vocabulary-watch';
@@ -82,6 +83,7 @@ export default defineContentScript({
 			}),
 		);
 
+		ctx.onInvalidated(watchEngine((engine) => page.changeEngine(engine)));
 		ctx.onInvalidated(watchTranslationStyle((style) => page.restyle(style)));
 
 		const keepInPlace = () => {

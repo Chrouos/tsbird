@@ -70,7 +70,7 @@ test('gives other text to the model as it is', async () => {
 		ok: true,
 		value: { translation: '他跑了。他停了。', senses: [] },
 	});
-	expect(model).toHaveBeenCalledWith('He ran.');
+	expect(model).toHaveBeenCalledWith('He ran.', undefined);
 });
 
 test('writes full-width marks after Chinese only', async () => {

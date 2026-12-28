@@ -10,8 +10,15 @@ export type Translation = {
 	/** The dictionary form, when the text is an inflection of it. */
 	lemma?: string;
 };
-export type TranslateError = 'no-translation' | 'engine';
-export type Translator = (text: string) => Promise<Result<Translation, TranslateError>>;
+export type TranslateError =
+	| 'no-translation'
+	| 'engine'
+	| 'claude-key'
+	| 'claude-account'
+	| 'claude-limit'
+	| 'claude-unreachable';
+/** The title of the page helps an engine that can use it. */
+export type Translator = (text: string, title?: string) => Promise<Result<Translation, TranslateError>>;
 
 /** Every key and every lemma is a normalized term. */
 export type Dictionary = {
@@ -22,16 +29,23 @@ export type Dictionary = {
 	phonetics: Record<string, string>;
 };
 
+/** Thrown by an engine that knows what went wrong. */
+export class EngineError extends Error {
+	constructor(readonly kind: TranslateError) {
+		super(kind);
+	}
+}
+
 /** Looks the text up in the dictionary first, because the model is poor at single words. */
 export function createTranslator(
 	loadDictionary: () => Promise<Dictionary>,
-	translateWithModel: (text: string) => Promise<string>,
+	translateWithModel: (text: string, title?: string) => Promise<string>,
 ): Translator {
-	return async (text) => {
+	return async (text, title) => {
 		try {
 			const entry = findEntry(await loadDictionary(), text);
 			if (entry) return { ok: true, value: { translation: shortGloss(entry.senses), ...entry } };
-			const translation = (await translateWithModel(text))
+			const translation = (await translateWithModel(text, title))
 				.trim()
 				.replace(/(?<=\p{Script=Han}) *[,;:?!]/gu, (mark) => FULL_WIDTH[mark.trim()]!)
 				// The model keeps the English space between sentences.
@@ -41,7 +55,7 @@ export function createTranslator(
 				: { ok: false, error: 'no-translation' };
 		} catch (error) {
 			console.error('Could not translate', error);
-			return { ok: false, error: 'engine' };
+			return { ok: false, error: error instanceof EngineError ? error.kind : 'engine' };
 		}
 	};
 }

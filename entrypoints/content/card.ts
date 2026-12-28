@@ -2,15 +2,9 @@ import { send } from '@/lib/messages';
 import { senseLines } from '@/lib/senses';
 import type { Translation } from '@/lib/translate';
 import { button, element, iconButton, markTerm } from './dom';
+import { ERROR_TEXT } from './error-text';
 import { MAX_LENGTH, type Lookup, type LookupError } from './lookup';
 import { NO_VOICE_TEXT, speak } from './speech';
-
-const ERROR_TEXT: Record<Exclude<LookupError, 'too-long'>, string> = {
-	'no-translation': '翻不出這段文字。請改選整個句子。',
-	engine: '離線翻譯沒有回應。請重試，還是不行就到 chrome://extensions 重新載入 tsbird。',
-	storage: '沒有存進字典。請重試。',
-	disconnected: '連不上 tsbird。請重試，還是不行就重新整理這個網頁。',
-};
 
 /** Trying the same text again would give the same answer. */
 const FINAL_ERRORS: LookupError[] = ['too-long', 'no-translation'];
