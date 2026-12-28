@@ -153,6 +153,17 @@ button {
 	background: rgb(255 255 255 / 0.13);
 }
 
+.menu [hidden] {
+	display: none;
+}
+
+.note {
+	margin: 10px 12px;
+	color: rgb(255 255 255 / 0.8);
+	font-size: 14px;
+	line-height: 1.6;
+}
+
 .menu-row {
 	display: flex;
 	align-items: center;
@@ -266,5 +277,30 @@ button.menu-row:hover {
 	.knob,
 	.knob::before {
 		transition: none;
+	}
+}
+
+/* Only the opacity, because the sizes of the menu decide where it goes. */
+@media (prefers-reduced-motion: no-preference) {
+	.menu:popover-open,
+	.opener:popover-open {
+		animation: appear 140ms ease-out;
+	}
+
+	.opener:hover .sparrow {
+		animation: hop 420ms ease-out;
+	}
+}
+
+@keyframes appear {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes hop {
+	40% {
+		translate: 0 -16%;
+		rotate: -5deg;
 	}
 }

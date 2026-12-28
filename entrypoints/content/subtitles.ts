@@ -14,7 +14,7 @@ import {
 	type Position,
 	type SubtitleLayout,
 } from '@/lib/subtitle-layout';
-import { collapseWhitespace, hasLatinLetters } from '@/lib/text';
+import { collapseWhitespace, hasLatinLetters, isChinese } from '@/lib/text';
 import type { Vocabulary } from '@/lib/vocabulary';
 import { element, ISOLATED_EVENTS, moveIntoFullscreen, showOnTop } from './dom';
 import { MAX_LENGTH } from './lookup';
@@ -159,6 +159,8 @@ export async function createSubtitles(
 	let paused: HTMLVideoElement | null = null;
 	let openerUntil = 0;
 	let observed: Element | null = null;
+	/** Stays as it was between two captions. */
+	let isAlreadyChinese = false;
 	const mutations = new MutationObserver(() => refresh());
 	ctx.onInvalidated(() => mutations.disconnect());
 
@@ -192,7 +194,11 @@ export async function createSubtitles(
 		if (!parts || !settings) return;
 		const video = player.path.test(location.pathname) ? mainVideo() : null;
 		const replaces = video !== null && (settings.words || settings.bilingual);
-		hideOriginal.disabled = !replaces;
+		const caption = replaces ? readCaption() : null;
+		if (caption) isAlreadyChinese = isChinese(caption.text);
+		else if (!replaces) isAlreadyChinese = false;
+		// There is nothing to translate or to look up then, so the player shows them as always.
+		hideOriginal.disabled = !replaces || isAlreadyChinese;
 		watchPlayer(replaces ? document.querySelector(player.layer) : null);
 		refreshOpener(parts, video);
 
@@ -201,8 +207,7 @@ export async function createSubtitles(
 			if (!isPressed && parts.caption.matches(':popover-open')) placeInVideo(parts, video);
 			return;
 		}
-		const caption = replaces ? readCaption() : null;
-		if (!caption || !video) {
+		if (!caption || !video || isAlreadyChinese) {
 			cue = null;
 			parts.caption.hidePopover();
 			return;
@@ -302,7 +307,7 @@ export async function createSubtitles(
 			menu.hidePopover();
 			return;
 		}
-		update(settings!, layout, player.name in layout.positions);
+		update(settings!, layout, { isMoved: player.name in layout.positions, isAlreadyChinese });
 		showOnTop(opener);
 		const place = openerPlace(player.controls, video.getBoundingClientRect());
 		// The controls may be gone while the pointer is still on the sparrow. It then stays there.

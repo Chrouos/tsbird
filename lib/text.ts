@@ -62,9 +62,21 @@ export function splitIntoParts(text: string, limit: number): string[] {
 
 /** Skips labels, prices, bylines and text that is already Chinese. */
 export function isEnglishProse(text: string, minWords = 3): boolean {
-	const han = text.match(/\p{Script=Han}/gu)?.length ?? 0;
-	const words = text.match(/\p{Script=Latin}[\p{Script=Latin}'’-]*/gu)?.length ?? 0;
+	const { han, words } = countScripts(text);
 	return words >= minWords && words > han;
+}
+
+/** Also with some English in it, such as a product name. */
+export function isChinese(text: string): boolean {
+	const { han, words } = countScripts(text);
+	return han > 0 && han >= words;
+}
+
+function countScripts(text: string) {
+	return {
+		han: text.match(/\p{Script=Han}/gu)?.length ?? 0,
+		words: text.match(/\p{Script=Latin}[\p{Script=Latin}'’-]*/gu)?.length ?? 0,
+	};
 }
 
 /** Some lists write their numbers as text, and the paragraph above the translation shows them already. */

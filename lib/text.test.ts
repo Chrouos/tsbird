@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
 	hasLatinLetters,
+	isChinese,
 	isEnglishProse,
 	normalizeTerm,
 	sentenceAround,
@@ -107,4 +108,14 @@ test.each([
 	['-able is a suffix', '-able is a suffix'],
 ])('withoutListMarker(%j) is %j', (text, expected) => {
 	expect(withoutListMarker(text)).toBe(expected);
+});
+
+test.each([
+	['這些我們也是說他的是成癮行為 好', true],
+	['我用 iPhone 拍的', true],
+	["It's just, nature of being a superhero", false],
+	['She said 你好 to me', false],
+	['♪ 123', false],
+])('isChinese(%j) is %s', (text, expected) => {
+	expect(isChinese(text)).toBe(expected);
 });

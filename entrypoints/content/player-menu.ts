@@ -15,7 +15,13 @@ export type PlayerMenu = {
 	/** The sparrow between the controls of the player. */
 	opener: HTMLButtonElement;
 	menu: HTMLElement;
-	update: (settings: SubtitleSettings, layout: SubtitleLayout, isMoved: boolean) => void;
+	update: (settings: SubtitleSettings, layout: SubtitleLayout, state: CaptionState) => void;
+};
+
+type CaptionState = {
+	isMoved: boolean;
+	/** The player shows such captions itself, so their size and place are not up to tsbird. */
+	isAlreadyChinese: boolean;
 };
 
 const SIZES: Record<SizeName, string> = { english: '英文大小', chinese: '中文大小' };
@@ -74,6 +80,10 @@ export function createPlayerMenu(actions: MenuActions): PlayerMenu {
 		element('span', { text: '拖動字幕可以移動' }),
 		reset,
 	);
+	const note = element('p', {
+		className: 'note',
+		text: '現在的字幕已經是中文，所以照播放器原樣顯示。在播放器選英文字幕，就能看中英對照、點單字。',
+	});
 	const review = button('', () => void send({ type: 'openReview', view: 'review' }));
 	review.className = 'menu-row';
 	review.append(drawIcon('book'), element('span', { text: '複習單字' }));
@@ -81,7 +91,7 @@ export function createPlayerMenu(actions: MenuActions): PlayerMenu {
 	const menu = element(
 		'div',
 		{ className: 'menu' },
-		...[bilingual, words, element('hr'), english.row, chinese.row, position, element('hr'), review],
+		...[bilingual, words, element('hr'), note, english.row, chinese.row, position, element('hr'), review],
 	);
 	menu.setAttribute('role', 'group');
 	menu.setAttribute('aria-label', 'tsbird 字幕');
@@ -89,7 +99,9 @@ export function createPlayerMenu(actions: MenuActions): PlayerMenu {
 	return {
 		opener,
 		menu,
-		update(settings, layout, isMoved) {
+		update(settings, layout, { isMoved, isAlreadyChinese }) {
+			note.hidden = !isAlreadyChinese;
+			for (const row of [english.row, chinese.row, position]) row.hidden = isAlreadyChinese;
 			bilingual.setAttribute('aria-checked', String(settings.bilingual));
 			words.setAttribute('aria-checked', String(settings.words));
 			state.textContent = settings.bilingual ? '中' : 'EN';
