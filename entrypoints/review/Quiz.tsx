@@ -5,6 +5,7 @@ import { gradeWord } from '@/lib/schedule';
 import { LearnedButton } from './Dictionary';
 import { MarkedSentence, Meaning, Source } from './Meaning';
 import { SpeakButton } from './SpeakButton';
+import { Perch } from './Sparrow';
 
 const AGAIN = 1;
 const GOOD = 3;
@@ -98,6 +99,7 @@ export function Quiz({
 				{answer && (
 					<>
 						<p className={isRight ? 'verdict right' : 'verdict'}>
+							{isRight && <Perch hops="once" />}
 							{isRight ? '答對了' : '還不熟，等一下會再考一次'}
 						</p>
 						<Meaning word={word} />

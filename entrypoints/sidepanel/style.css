@@ -30,15 +30,35 @@ header > button {
 }
 
 nav {
+	position: relative;
 	width: 100%;
 	gap: 0;
+}
+
+/* One line for all tabs, so it can slide to the chosen one. */
+nav::after {
+	content: '';
+	position: absolute;
+	bottom: 0;
+	left: 0;
+	width: calc(100% / 3);
+	height: 3px;
+	border-radius: 3px 3px 0 0;
+	background: var(--accent);
+	translate: calc(100% * var(--tab));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	nav::after {
+		transition: translate 200ms ease-out;
+	}
 }
 
 nav button,
 nav button:hover:enabled {
 	flex: 1;
 	border: 0;
-	border-bottom: 3px solid transparent;
+	scale: none;
 	border-radius: 0;
 	background: none;
 	color: var(--muted);
@@ -50,7 +70,6 @@ nav button:hover:enabled {
 
 nav button[aria-pressed='true'],
 nav button[aria-pressed='true']:hover {
-	border-color: var(--accent);
 	color: var(--accent);
 	font-weight: 600;
 }

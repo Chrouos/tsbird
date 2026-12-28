@@ -12,16 +12,16 @@ import {
 	type Preferences,
 } from '@/lib/preferences';
 import { parseSiteHost, siteIsEnabled } from '@/lib/site-access';
+import { Icon, type IconName } from '../review/Icon';
 import { Perch } from '../review/Sparrow';
 import '../review/style.css';
-import { Icon, type PopupIcon } from './Icon';
 import './style.css';
 
 type Site = { tabId: number; host: string };
 
 const opensPanel = 'sidePanel' in browser;
 
-type QuickSetting = { name: Preference; label: string; icon: PopupIcon };
+type QuickSetting = { name: Preference; label: string; icon: IconName };
 const MARKS: QuickSetting = { name: 'markWords', label: '標出正在學的單字', icon: 'marker' };
 const ON_PAGES: QuickSetting[] = [MARKS];
 const ON_VIDEOS: QuickSetting[] = [

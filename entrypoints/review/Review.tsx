@@ -41,7 +41,7 @@ export function Review() {
 		const learned = words.filter(isLearned).length;
 		return (
 			<div className="message">
-				<Perch />
+				<Perch hops="once" />
 				<h1>目前沒有要複習的單字</h1>
 				{score.total > 0 && (
 					<p>

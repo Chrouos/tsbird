@@ -10,12 +10,19 @@ const PATHS = {
 	panel: 'M2.5 4h15v12h-15zM12 4v12M14 7h1.5M14 9.5h1.5',
 	review: 'M4 6.5h10v10.5H4zM6.5 6.5V3.5h10V14H14M6.75 12l1.6 1.6 3-3.4',
 	book: 'M10 5c-1.8-1.4-4.2-1.8-7-1.7v12c2.8-.1 5.2.3 7 1.7 1.8-1.4 4.2-1.8 7-1.7v-12c-2.8-.1-5.2.3-7 1.7zM10 5v12',
+	words: 'M4 3h9.5A2.5 2.5 0 0 1 16 5.5V17H6.5A2.5 2.5 0 0 1 4 14.5zM4 14.5A2.5 2.5 0 0 1 6.5 12H16M7.5 6.5h5',
+	style:
+		'M10 2.5a7.5 7.5 0 1 0 0 15c1.3 0 1.8-.9 1.4-1.9-.5-1.3.3-2.4 1.7-2.4h1.6c1.7 0 2.8-1.2 2.8-3C17.5 5.8 14.2 2.5 10 2.5zM6.2 10.5h.01M8 6.5h.01M12.2 6.5h.01',
+	engine: 'M5.5 5.5h9v9h-9zM8 8h4v4H8zM8 2.5v3M12 2.5v3M8 14.5v3M12 14.5v3M2.5 8h3M2.5 12h3M14.5 8h3M14.5 12h3',
+	browser: 'M2.5 4h15v12h-15zM2.5 7.5h15M5 5.75h.01M7 5.75h.01',
+	spark: 'M9 3c.6 4 2 5.4 6 6-4 .6-5.4 2-6 6-.6-4-2-5.4-6-6 4-.6 5.4-2 6-6zM15.5 13c.2 1.4.6 1.8 2 2-1.4.2-1.8.6-2 2-.2-1.4-.6-1.8-2-2 1.4-.2 1.8-.6 2-2z',
+	search: 'M8.75 3.5a5.25 5.25 0 1 0 0 10.5a5.25 5.25 0 1 0 0-10.5zM12.6 12.6l4.4 4.4',
 };
-export type PopupIcon = keyof typeof PATHS;
+export type IconName = keyof typeof PATHS;
 
-export function Icon({ name }: { name: PopupIcon }) {
+export function Icon({ name }: { name: IconName }) {
 	return (
-		<svg viewBox="0 0 20 20" aria-hidden="true">
+		<svg className="icon" viewBox="0 0 20 20" aria-hidden="true">
 			<path d={PATHS[name]} />
 		</svg>
 	);

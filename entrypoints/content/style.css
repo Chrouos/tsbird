@@ -203,6 +203,43 @@ svg {
 	}
 }
 
+@media (prefers-reduced-motion: no-preference) {
+	.toolbar,
+	.card {
+		transform-origin: top left;
+		animation: open 140ms ease-out;
+	}
+
+	.icon-added {
+		animation: pop 320ms ease-out;
+	}
+
+	.icon-button svg {
+		transition: scale 120ms ease-out;
+	}
+
+	.icon-button:active svg {
+		scale: 0.82;
+	}
+}
+
+@keyframes open {
+	from {
+		opacity: 0;
+		scale: 0.96;
+	}
+}
+
+@keyframes pop {
+	0% {
+		scale: 0.6;
+	}
+
+	55% {
+		scale: 1.25;
+	}
+}
+
 .icon-button:hover::after,
 .icon-button:focus-visible::after {
 	content: attr(data-tooltip);

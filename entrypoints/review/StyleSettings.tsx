@@ -35,6 +35,7 @@ import {
 	watchTranslationStyle,
 	type TranslationStyle,
 } from '@/lib/translation-style';
+import { Icon } from './Icon';
 
 /** How marked words, translated pages and captions look. Every change shows at once, here and in open pages. */
 export function StyleSettings() {
@@ -70,7 +71,10 @@ export function StyleSettings() {
 	return (
 		<>
 			<fieldset>
-				<legend>字典單字的樣式</legend>
+				<legend>
+					<Icon name="marker" />
+					字典單字的樣式
+				</legend>
 				<Preview style={style} />
 				<Choices
 					title="形狀"
@@ -106,7 +110,10 @@ export function StyleSettings() {
 				/>
 			</fieldset>
 			<fieldset>
-				<legend>整頁翻譯的樣式</legend>
+				<legend>
+					<Icon name="translate" />
+					整頁翻譯的樣式
+				</legend>
 				<div className="preview translated">
 					<p lang="en">Birds gather on a bough at dusk.</p>
 					<p lang="zh-Hant" style={{ fontSize: `${(16 * translation.size) / 100}px` }}>
@@ -145,7 +152,10 @@ export function StyleSettings() {
 				/>
 			</fieldset>
 			<fieldset>
-				<legend>影片字幕</legend>
+				<legend>
+					<Icon name="captions" />
+					影片字幕
+				</legend>
 				<Stepper
 					label="英文字幕大小"
 					value={layout.english}

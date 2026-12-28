@@ -876,3 +876,169 @@ td > .icon-button {
 	min-width: 0;
 	margin-top: 8px;
 }
+
+/* Translation engine */
+
+.engines .setting label {
+	justify-content: flex-start;
+	gap: 10px;
+}
+
+.engines input[type='radio'] {
+	width: 18px;
+	min-height: 18px;
+	margin: 0;
+	accent-color: var(--accent);
+}
+
+.engines .setting > p:not(.setting) {
+	margin-left: 28px;
+}
+
+.saved-key,
+.key-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+	margin-top: 8px;
+}
+
+.engines .key-form {
+	display: grid;
+	gap: 8px;
+	margin: 10px 0 4px 28px;
+}
+
+.key-form input[aria-invalid] {
+	border-color: var(--danger);
+}
+
+/* Icons */
+
+.icon {
+	flex: none;
+}
+
+nav a,
+nav button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+}
+
+.settings legend {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.settings legend .icon,
+.engines .setting .icon {
+	color: var(--accent);
+}
+
+.working {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	align-items: center;
+	gap: 4px 12px;
+	margin: 10px 0 4px 28px;
+}
+
+.working .perch {
+	grid-row: span 2;
+	width: 44px;
+	height: 44px;
+}
+
+.working progress {
+	width: 100%;
+	max-width: 320px;
+	accent-color: var(--accent);
+}
+
+.verdict:has(.perch) {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.verdict .perch {
+	width: 36px;
+	height: 36px;
+}
+
+/* Motion answers what the reader did, or shows that something is going on. */
+
+@media (prefers-reduced-motion: no-preference) {
+	.brand:hover .sparrow,
+	.perch[data-hops='once'] .sparrow {
+		animation: hop 460ms ease-out;
+	}
+
+	.perch[data-hops='once'] .sparrow {
+		animation-iteration-count: 2;
+	}
+
+	.perch[data-hops='on'] .sparrow {
+		animation: hop 760ms ease-in-out infinite;
+	}
+
+	.options [data-state='right'] {
+		animation: confirm 320ms ease-out;
+	}
+
+	.options [data-state='wrong'] {
+		animation: shake 300ms ease-in-out;
+	}
+
+	.answer > * {
+		animation: arrive 220ms ease-out;
+	}
+
+	button,
+	.button,
+	nav a {
+		transition:
+			background 120ms,
+			border-color 120ms,
+			scale 100ms;
+	}
+
+	button:active:enabled,
+	.button:active {
+		scale: 0.97;
+	}
+}
+
+@keyframes hop {
+	40% {
+		translate: 0 -16%;
+		rotate: -5deg;
+	}
+}
+
+@keyframes confirm {
+	50% {
+		scale: 1.025;
+	}
+}
+
+@keyframes shake {
+	25% {
+		translate: -5px;
+	}
+
+	75% {
+		translate: 5px;
+	}
+}
+
+@keyframes arrive {
+	from {
+		opacity: 0;
+		translate: 0 6px;
+	}
+}
