@@ -189,6 +189,19 @@ nav a[aria-current] {
 	font: 18px/2.6 var(--reading);
 }
 
+.preview.translated {
+	padding-block: 14px;
+	text-align: left;
+}
+
+.preview.translated p {
+	font: 16px/1.6 var(--ui);
+}
+
+.preview.translated p + p {
+	margin-top: 0.3em;
+}
+
 .preview-word {
 	position: relative;
 	display: inline-block;
@@ -219,6 +232,8 @@ nav a[aria-current] {
 .choices button {
 	display: grid;
 	flex: 1;
+	/* At most four in a row. */
+	min-width: 21%;
 	justify-items: center;
 	gap: 2px;
 	padding-inline: 6px;
@@ -259,6 +274,13 @@ nav a[aria-current] {
 	border: 0;
 	border-radius: 50%;
 	cursor: pointer;
+}
+
+.swatch.page-color {
+	border: 1px solid var(--line);
+	background: var(--surface);
+	color: var(--ink);
+	font-size: 14px;
 }
 
 .swatch[aria-pressed='true'],

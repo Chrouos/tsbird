@@ -1,5 +1,10 @@
 import { send } from '@/lib/messages';
-import { collapseWhitespace, isEnglishProse, splitIntoParts } from '@/lib/text';
+import { collapseWhitespace, isEnglishProse, splitIntoParts, withoutListMarker } from '@/lib/text';
+import {
+	DEFAULT_TRANSLATION_STYLE,
+	translationDeclarations,
+	type TranslationStyle,
+} from '@/lib/translation-style';
 import { nearestBlock } from './selection';
 
 const TAG = 'tsbird-translation';
@@ -24,6 +29,8 @@ type Block = { text: string; last: Node };
 /** Writes a Chinese translation under each English paragraph, as the reader gets near it. */
 export class PageTranslation {
 	#active = false;
+	/** Shared by all translations, so a new style reaches every one at once. */
+	#sheet = new CSSStyleSheet();
 	#entries = new Map<Element, Entry>();
 	#queue = new Set<Element>();
 	#running = 0;
@@ -39,6 +46,20 @@ export class PageTranslation {
 		window.clearTimeout(this.#rescan);
 		this.#rescan = window.setTimeout(() => this.#scan(), RESCAN_MS);
 	});
+
+	constructor() {
+		this.restyle(DEFAULT_TRANSLATION_STYLE);
+	}
+
+	restyle(style: TranslationStyle) {
+		this.#sheet.replaceSync(`
+			:host { font-size: ${style.size / 100}em !important; }
+			.done { ${translationDeclarations(style)} }
+			.pending { opacity: 0.5; }
+			.failed { all: unset; cursor: pointer; text-decoration: underline; opacity: 0.75; }
+			.failed:focus-visible { outline: 2px solid; outline-offset: 2px; }
+		`);
+	}
 
 	get active(): boolean {
 		return this.#active;
@@ -133,7 +154,7 @@ export class PageTranslation {
 		const last = entry && collectBlocks(block).get(block)?.last;
 		if (!entry || !last) return;
 
-		const { host, show } = createTranslation();
+		const { host, show } = createTranslation(this.#sheet);
 		entry.host?.remove();
 		entry.host = host;
 		// Next to text in a flex row, the translation would become another column.
@@ -142,7 +163,7 @@ export class PageTranslation {
 		show('翻譯中…', 'pending');
 
 		const translated: string[] = [];
-		for (const text of splitIntoParts(entry.text, PART_LENGTH)) {
+		for (const text of splitIntoParts(withoutListMarker(entry.text), PART_LENGTH)) {
 			const result = await send({ type: 'translate', text });
 			if (this.#entries.get(block) !== entry || entry.host !== host) return;
 			if (!result.ok && result.error !== 'no-translation') {
@@ -193,14 +214,13 @@ function collectBlocks(root: Element): Map<Element, Block> {
 	return blocks;
 }
 
-function createTranslation() {
+function createTranslation(sheet: CSSStyleSheet) {
 	const host = document.createElement(TAG);
 	host.lang = 'zh-Hant';
 	// Inline and important, so the page's own rules cannot hide or shrink it.
 	for (const [name, value] of [
 		['display', 'block'],
 		['margin', '0.3em 0 0'],
-		['font-size', '0.92em'],
 		['font-weight', 'inherit'],
 		['text-transform', 'none'],
 		['letter-spacing', 'normal'],
@@ -209,14 +229,13 @@ function createTranslation() {
 		host.style.setProperty(name, value, 'important');
 	}
 	const root = host.attachShadow({ mode: 'open' });
+	root.adoptedStyleSheets = [sheet];
 	return {
 		host,
 		show(text: string, state: 'pending' | 'done' | 'failed', onRetry?: () => void) {
 			const target = document.createElement(onRetry ? 'button' : 'span');
 			target.textContent = text;
-			target.style.cssText = onRetry
-				? 'all: unset; cursor: pointer; text-decoration: underline; opacity: 0.75'
-				: `opacity: ${state === 'pending' ? 0.5 : 0.82}`;
+			target.className = state;
 			if (onRetry) {
 				target.addEventListener('click', (event) => {
 					// The paragraph may be inside a link.

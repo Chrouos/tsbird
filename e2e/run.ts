@@ -583,8 +583,9 @@ try {
 			);
 		await labels.first().waitFor();
 		const before = parseFloat(await labels.first().evaluate((label) => label.style.fontSize));
-		await panel.getByRole('button', { name: '波浪線' }).click();
-		await panel.getByRole('button', { name: '粉紅色' }).click();
+		const wordStyle = panel.getByRole('group', { name: '字典單字的樣式' });
+		await wordStyle.getByRole('button', { name: '波浪線' }).click();
+		await wordStyle.getByRole('button', { name: '粉紅色' }).click();
 		await panel.getByLabel('網頁上的中文大小').fill('150');
 		await article.waitForFunction((size) => {
 			const label = document.querySelector('tsbird-words')?.shadowRoot?.querySelector<HTMLElement>('.label');
@@ -749,6 +750,51 @@ try {
 		assert((await done.count()) >= 4);
 		assert.equal(await article.locator('#editor tsbird-translation').count(), 0);
 		await shoot(article, 'page-translation');
+
+		const panel = await context.newPage();
+		await panel.setViewportSize({ width: 360, height: 1500 });
+		await panel.goto(new URL('/sidepanel.html', background.url()).href);
+		await panel.getByRole('button', { name: '樣式' }).click();
+		const pageStyle = panel.getByRole('group', { name: '整頁翻譯的樣式' });
+		const styleOf = () =>
+			article.locator('#sentence tsbird-translation span').evaluate((text) => {
+				const { color, opacity, fontSize, borderTopWidth, textDecorationLine } = getComputedStyle(text);
+				return { color, opacity, fontSize: parseFloat(fontSize), borderTopWidth, textDecorationLine };
+			});
+		const original = await article.locator('#sentence').evaluate((text) => getComputedStyle(text).color);
+		const before = await styleOf();
+		assert.notEqual(before.color, original);
+		await pageStyle.getByRole('button', { name: '外框' }).click();
+		await pageStyle.getByRole('button', { name: '灰色' }).click();
+		await pageStyle.getByLabel('不透明度').fill('60');
+		await pageStyle.getByLabel('譯文大小').fill('72');
+		await article.waitForFunction(
+			(size) => {
+				const text = document.querySelector('#sentence tsbird-translation')!.shadowRoot!.querySelector('span')!;
+				return parseFloat(getComputedStyle(text).fontSize) < size * 0.8;
+			},
+			before.fontSize,
+		);
+		const boxed = await styleOf();
+		assert.equal(boxed.borderTopWidth, '1px');
+		assert.equal(boxed.opacity, '0.6');
+		assert.notEqual(boxed.color, before.color);
+		await shoot(panel, 'panel-translation-style');
+		await shoot(article, 'page-translation-boxed');
+		for (const [name, shot] of [
+			['底線', 'underline'],
+			['底色', 'highlight'],
+			['左側線', 'bar'],
+		] as const) {
+			await pageStyle.getByRole('button', { name }).click();
+			await article.waitForTimeout(200);
+			await shoot(article, `page-translation-${shot}`);
+		}
+		await pageStyle.getByRole('button', { name: '跟原文一樣' }).click();
+		await panel.getByRole('button', { name: '恢復預設樣式和字幕位置' }).click();
+		await article.waitForTimeout(200);
+		assert.deepEqual(await styleOf(), before);
+		await panel.close();
 
 		// Text that the page adds later is translated as well.
 		await article.evaluate(() => {

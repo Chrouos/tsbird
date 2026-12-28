@@ -66,3 +66,8 @@ export function isEnglishProse(text: string, minWords = 3): boolean {
 	const words = text.match(/\p{Script=Latin}[\p{Script=Latin}'’-]*/gu)?.length ?? 0;
 	return words >= minWords && words > han;
 }
+
+/** Some lists write their numbers as text, and the paragraph above the translation shows them already. */
+export function withoutListMarker(text: string): string {
+	return text.replace(/^(?:\(?\d{1,2}[.)]|[•‣◦▪·–-])\s+(?=\S)/u, '');
+}

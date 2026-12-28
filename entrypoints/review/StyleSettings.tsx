@@ -11,7 +11,6 @@ import {
 	watchStyle,
 	type LabelMode,
 	type MarkStyle,
-	type Shape,
 } from '@/lib/mark-style';
 import type { Level } from '@/lib/mastery';
 import {
@@ -23,15 +22,30 @@ import {
 	watchLayout,
 	type SubtitleLayout,
 } from '@/lib/subtitle-layout';
+import {
+	DEFAULT_TRANSLATION_STYLE,
+	LOOKS,
+	OPACITY_MIN,
+	PAGE_COLOR,
+	saveTranslationStyle,
+	TRANSLATION_COLORS,
+	TRANSLATION_SIZE_MAX,
+	TRANSLATION_SIZE_MIN,
+	translationDeclarations,
+	watchTranslationStyle,
+	type TranslationStyle,
+} from '@/lib/translation-style';
 
-/** How marked words and captions look. Every change shows at once, here and in open pages. */
+/** How marked words, translated pages and captions look. Every change shows at once, here and in open pages. */
 export function StyleSettings() {
 	const [style, setStyle] = useState<MarkStyle | null>(null);
+	const [translation, setTranslation] = useState<TranslationStyle | null>(null);
 	const [layout, setLayout] = useState<SubtitleLayout | null>(null);
 	const [error, setError] = useState('');
 	useEffect(() => watchStyle(setStyle), []);
+	useEffect(() => watchTranslationStyle(setTranslation), []);
 	useEffect(() => watchLayout(setLayout), []);
-	if (!style || !layout) return null;
+	if (!style || !translation || !layout) return null;
 
 	function store(saved: Promise<void>) {
 		setError('');
@@ -42,13 +56,16 @@ export function StyleSettings() {
 		setStyle(changed);
 		store(saveStyle(changed));
 	}
+	function changeTranslation(next: Partial<TranslationStyle>) {
+		const changed = { ...translation!, ...next };
+		setTranslation(changed);
+		store(saveTranslationStyle(changed));
+	}
 	function resize(next: Partial<SubtitleLayout>) {
 		const changed = { ...layout!, ...next };
 		setLayout(changed);
 		store(saveLayout(changed));
 	}
-	const color = style.color.toLowerCase();
-	const isOwnColor = !Object.hasOwn(COLORS, color);
 
 	return (
 		<>
@@ -60,33 +77,9 @@ export function StyleSettings() {
 					names={SHAPES}
 					value={style.shape}
 					onChange={(shape) => change({ shape })}
-					sample={(shape) => <Marked style={{ ...style, shape }} level={1} text="bird" />}
+					sample={(shape) => <Styled css={markDeclarations({ ...style, shape }, 1)}>bird</Styled>}
 				/>
-				<div className="setting" role="group" aria-label="顏色">
-					<span>顏色</span>
-					<div className="swatches">
-						{Object.entries(COLORS).map(([value, name]) => (
-							<button
-								key={value}
-								type="button"
-								className="swatch"
-								style={{ background: value }}
-								aria-label={name}
-								title={name}
-								aria-pressed={color === value}
-								onClick={() => change({ color: value })}
-							/>
-						))}
-						<label className="swatch own" data-chosen={isOwnColor || undefined} title="自訂顏色">
-							<span className="visually-hidden">自訂顏色</span>
-							<input
-								type="color"
-								value={color}
-								onChange={(event) => change({ color: event.currentTarget.value })}
-							/>
-						</label>
-					</div>
-				</div>
+				<Swatches colors={COLORS} value={style.color} onChange={(color) => change({ color })} />
 				<div className="setting">
 					<label>
 						<span>越熟顏色越淡</span>
@@ -113,6 +106,45 @@ export function StyleSettings() {
 				/>
 			</fieldset>
 			<fieldset>
+				<legend>整頁翻譯的樣式</legend>
+				<div className="preview translated">
+					<p lang="en">Birds gather on a bough at dusk.</p>
+					<p lang="zh-Hant" style={{ fontSize: `${(16 * translation.size) / 100}px` }}>
+						<Styled css={translationDeclarations(translation)}>黃昏時，鳥兒聚集在樹枝上。</Styled>
+					</p>
+				</div>
+				<Choices
+					title="樣子"
+					names={LOOKS}
+					value={translation.look}
+					onChange={(look) => changeTranslation({ look })}
+					sample={(look) => (
+						<Styled css={translationDeclarations({ ...translation, look, opacity: 100 })}>鳥</Styled>
+					)}
+				/>
+				<Swatches
+					colors={TRANSLATION_COLORS}
+					value={translation.color}
+					onChange={(color) => changeTranslation({ color })}
+					withPageColor
+				/>
+				<Stepper
+					label="不透明度"
+					value={translation.opacity}
+					min={OPACITY_MIN}
+					max={100}
+					onChange={(opacity) => changeTranslation({ opacity })}
+				/>
+				<Stepper
+					label="譯文大小"
+					value={translation.size}
+					min={TRANSLATION_SIZE_MIN}
+					max={TRANSLATION_SIZE_MAX}
+					step={4}
+					onChange={(size) => changeTranslation({ size })}
+				/>
+			</fieldset>
+			<fieldset>
 				<legend>影片字幕</legend>
 				<Stepper
 					label="英文字幕大小"
@@ -134,6 +166,7 @@ export function StyleSettings() {
 				className="reset-style"
 				onClick={() => {
 					change(DEFAULT_STYLE);
+					changeTranslation(DEFAULT_TRANSLATION_STYLE);
 					resize(DEFAULT_LAYOUT);
 				}}
 			>
@@ -151,7 +184,7 @@ export function StyleSettings() {
 function Preview({ style }: { style: MarkStyle }) {
 	const word = (text: string, meaning: string, level: Level) => (
 		<span className="preview-word" data-label={style.label}>
-			<Marked style={style} level={level} text={text} />
+			<Styled css={markDeclarations(style, level)}>{text}</Styled>
 			<span lang="zh-Hant" style={{ fontSize: `${(11.5 * style.labelSize) / 100}px` }}>
 				{meaning}
 			</span>
@@ -168,21 +201,75 @@ function Preview({ style }: { style: MarkStyle }) {
 	);
 }
 
-function Marked({ style, level, text }: { style: MarkStyle; level: Level; text: string }) {
-	// The same rules as on web pages, which are written as CSS text.
+/** Uses the same CSS text as web pages. */
+function Styled({ css, children }: { css: string; children: string }) {
 	return (
 		<span
-			lang="en"
 			ref={(element) => {
-				if (element) element.style.cssText = markDeclarations(style, level);
+				if (element) element.style.cssText = css;
 			}}
 		>
-			{text}
+			{children}
 		</span>
 	);
 }
 
-function Choices<Name extends Shape | LabelMode>({
+function Swatches({
+	colors,
+	value,
+	onChange,
+	withPageColor = false,
+}: {
+	colors: Record<string, string>;
+	value: string;
+	onChange: (color: string) => void;
+	/** Offers the colour of the original text too. */
+	withPageColor?: boolean;
+}) {
+	const color = value.toLowerCase();
+	const isOwn = color !== PAGE_COLOR && !Object.hasOwn(colors, color);
+	return (
+		<div className="setting" role="group" aria-label="顏色">
+			<span>顏色</span>
+			<div className="swatches">
+				{withPageColor && (
+					<button
+						type="button"
+						className="swatch page-color"
+						aria-label="跟原文一樣"
+						title="跟原文一樣"
+						aria-pressed={color === PAGE_COLOR}
+						onClick={() => onChange(PAGE_COLOR)}
+					>
+						文
+					</button>
+				)}
+				{Object.entries(colors).map(([value, name]) => (
+					<button
+						key={value}
+						type="button"
+						className="swatch"
+						style={{ background: value }}
+						aria-label={name}
+						title={name}
+						aria-pressed={color === value}
+						onClick={() => onChange(value)}
+					/>
+				))}
+				<label className="swatch own" data-chosen={isOwn || undefined} title="自訂顏色">
+					<span className="visually-hidden">自訂顏色</span>
+					<input
+						type="color"
+						value={color === PAGE_COLOR ? '#000000' : color}
+						onChange={(event) => onChange(event.currentTarget.value)}
+					/>
+				</label>
+			</div>
+		</div>
+	);
+}
+
+function Choices<Name extends string>({
 	title,
 	names,
 	value,
@@ -220,12 +307,14 @@ function Stepper({
 	value,
 	min,
 	max,
+	step = SIZE_STEP,
 	onChange,
 }: {
 	label: string;
 	value: number;
 	min: number;
 	max: number;
+	step?: number;
 	onChange: (value: number) => void;
 }) {
 	return (
@@ -237,7 +326,7 @@ function Stepper({
 				aria-valuetext={`${value}%`}
 				min={min}
 				max={max}
-				step={SIZE_STEP}
+				step={step}
 				value={value}
 				onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
 			/>

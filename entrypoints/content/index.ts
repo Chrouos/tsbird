@@ -2,6 +2,7 @@ import type { PageRequest, PageState } from '@/lib/messages';
 import { DEFAULT_PREFERENCES, watchPreferences, type Preference } from '@/lib/preferences';
 import { Vocabulary, type Entry } from '@/lib/vocabulary';
 import { watchStyle } from '@/lib/mark-style';
+import { watchTranslationStyle } from '@/lib/translation-style';
 import { watchVocabulary } from '@/lib/vocabulary-watch';
 import { siteIsEnabled } from '@/lib/site-access';
 import { createAnnotation, fitsAnnotation } from './annotation';
@@ -80,6 +81,8 @@ export default defineContentScript({
 				for (const part of [marker, marks, subtitles]) part?.restyle(style);
 			}),
 		);
+
+		ctx.onInvalidated(watchTranslationStyle((style) => page.restyle(style)));
 
 		const keepInPlace = () => {
 			if (shown?.place) shown.place();

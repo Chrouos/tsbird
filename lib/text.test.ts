@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { hasLatinLetters,
+import {
+	hasLatinLetters,
 	isEnglishProse,
 	normalizeTerm,
 	sentenceAround,
 	splitAtTerm,
 	splitIntoParts,
+	withoutListMarker,
 } from './text';
 
 function sentenceFor(text: string, selected: string) {
@@ -94,4 +96,15 @@ test.each([
 	['這個模型叫做 Claude Opus 而且它在這裡表現得很好，比其他模型都還要好得多了', false],
 ])('isEnglishProse(%j) is %s', (text, expected) => {
 	expect(isEnglishProse(text)).toBe(expected);
+});
+
+test.each([
+	['2. Project Analyst, Associate', 'Project Analyst, Associate'],
+	['(3) Submit the form', 'Submit the form'],
+	['• Track milestones', 'Track milestones'],
+	['3.5 million people left', '3.5 million people left'],
+	['1984. A novel', '1984. A novel'],
+	['-able is a suffix', '-able is a suffix'],
+])('withoutListMarker(%j) is %j', (text, expected) => {
+	expect(withoutListMarker(text)).toBe(expected);
 });
