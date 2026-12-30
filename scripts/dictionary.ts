@@ -131,12 +131,21 @@ export function buildDictionary(csv: string, toTraditional: (text: string) => st
 		if (!Object.hasOwn(words, word) && !Object.hasOwn(forms, word)) words[word] = senses;
 	}
 
+	/** Says where "felt" and "received" lead, which are also words of their own. */
+	const lemmas: Record<string, string> = {};
+	for (const { word, exchange } of rows) {
+		const lemma = exchange.find(([kind]) => kind === '0')?.[1];
+		if (lemma && lemma !== word && Object.hasOwn(words, word) && Object.hasOwn(words, lemma)) {
+			lemmas[word] = lemma;
+		}
+	}
+
 	const phonetics: Record<string, string> = {};
 	for (const { word, phonetic } of rows) {
 		if (!phonetic || word.includes(' ')) continue;
 		if (Object.hasOwn(words, word) || Object.hasOwn(forms, word)) phonetics[word] ??= phonetic;
 	}
-	return { words, forms, phonetics };
+	return { words, forms, lemmas, phonetics };
 }
 
 /** ECDICT types IPA with look-alike characters. Returns an empty string for what it cannot read. */

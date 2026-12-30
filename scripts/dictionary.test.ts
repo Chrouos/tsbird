@@ -126,13 +126,14 @@ describe('buildDictionary', () => {
 	});
 
 	test('keeps an inflection as a word when it has a meaning of its own', () => {
-		const { words, forms } = build(
+		const { words, forms, lemmas } = build(
 			row('see', 'v. 看見', { frq: 100, exchange: 'p:saw/d:seen' }),
 			row('saw', 'n. 鋸子', { frq: 7_000, exchange: '0:see/1:p' }),
 			row('seen', 'see的過去分詞', { frq: 300, exchange: '0:see/1:d' }),
 		);
 		expect(Object.keys(words)).toEqual(['see', 'saw']);
 		expect(forms).toEqual({ seen: 'see' });
+		expect(lemmas).toEqual({ saw: 'see' });
 	});
 
 	test('keeps the phonetics of words and inflections it has', () => {

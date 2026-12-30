@@ -57,7 +57,8 @@ export function createAnnotation({
 		onUpdate();
 		if (result.ok) {
 			void lookup.explain().then((explained) => {
-				if (explained?.meaning) text.textContent = explained.meaning;
+				const meaning = explained?.meaning ?? explained?.likely;
+				if (meaning) text.textContent = meaning;
 				onUpdate();
 			});
 		}

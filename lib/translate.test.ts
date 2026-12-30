@@ -9,6 +9,14 @@ const DICTIONARY: Dictionary = {
 		],
 		'give up': [{ pos: 'other', terms: ['放棄'] }],
 		give: [{ pos: 'v', terms: ['給'] }],
+		felt: [
+			{ pos: 'n', terms: ['毛毯'] },
+			{ pos: 'v', terms: ['製氈'] },
+		],
+		feel: [
+			{ pos: 'v', terms: ['感覺'] },
+			{ pos: 'form', terms: ['feel的複數'] },
+		],
 		"don't": [{ pos: 'other', terms: ['(= do not)不要', '禁忌'] }],
 		serendipity: [{ pos: 'n', terms: ['偶然發現珍寶的運氣/才能', '易遇奇緣的運氣'] }],
 		long: [{ pos: 'n', terms: ['一個非常非常長的解釋'] }],
@@ -16,6 +24,7 @@ const DICTIONARY: Dictionary = {
 		am: [{ pos: 'v', terms: ['是'] }],
 	},
 	forms: { ran: 'run', gave: 'give' },
+	lemmas: { felt: 'feel' },
 	phonetics: { run: 'rʌn', ran: 'ræn' },
 };
 
@@ -36,6 +45,22 @@ test('answers a word from the dictionary without the model', async () => {
 		value: { translation: '放棄', senses: [{ pos: 'other', terms: ['放棄'] }] },
 	});
 	expect(model).not.toHaveBeenCalled();
+});
+
+test('adds the meanings of the lemma to an inflection that is a word of its own', async () => {
+	const { translate } = translatorWith(async () => '');
+	expect(await translate('felt')).toEqual({
+		ok: true,
+		value: {
+			translation: '毛毯',
+			lemma: 'feel',
+			senses: [
+				{ pos: 'n', terms: ['毛毯'] },
+				{ pos: 'v', terms: ['製氈', '感覺'] },
+			],
+		},
+	});
+	expect(DICTIONARY.words.felt![1]!.terms).toEqual(['製氈']);
 });
 
 test.each([

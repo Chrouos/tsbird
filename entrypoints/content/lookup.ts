@@ -96,7 +96,7 @@ export class Lookup {
 				context: {
 					...this.context,
 					translation: this.#explained?.sentence,
-					meaning: this.#explained?.meaning ?? undefined,
+					meaning: this.#explained?.meaning ?? this.#explained?.likely,
 				},
 			},
 		});

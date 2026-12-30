@@ -2,6 +2,7 @@ import { explain } from '@/lib/context';
 import type { Engine } from '@/lib/engine';
 import type { Message, OffscreenRequest } from '@/lib/messages';
 import { createTranslator, type Dictionary } from '@/lib/translate';
+import { partOfSpeech } from '@/lib/part-of-speech';
 import { readAsset } from './assets';
 import { translateWithChrome } from './chrome';
 import { explainByClaude, translateByClaude } from './claude';
@@ -40,7 +41,7 @@ function explainWith(request: Extract<OffscreenRequest, { type: 'explainOffscree
 	// Claude says what the word means. The others need the detour with quotation marks.
 	return engine === 'claude'
 		? explainByClaude(request)
-		: explain(request, translatorFor(engine), MODELS[engine]);
+		: explain(request, translatorFor(engine), MODELS[engine], partOfSpeech);
 }
 
 /** Closing frees the memory of the dictionary and the model. The background opens it again. */

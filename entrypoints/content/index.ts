@@ -147,7 +147,7 @@ export default defineContentScript({
 			const explained = await Promise.race([lookup!.explain(), wait(EXPLAIN_WAIT_MS)]);
 			const isShownAgain = shown?.kind === 'annotation' && shown.range === range;
 			if (!enabled || isShownAgain) return;
-			marks.pin({ range, open, meaning: explained?.meaning ?? result.value.translation });
+			marks.pin({ range, open, meaning: explained?.meaning ?? explained?.likely ?? result.value.translation });
 		}
 
 		function show(next: Shown) {

@@ -78,6 +78,7 @@ export function createCard({
 		void lookup.explain().then((explained) => {
 			if (explained?.meaning) meaning.textContent = explained.meaning;
 			else if (explained && senses.length > 1) {
+				if (explained.likely) meaning.textContent = explained.likely;
 				meaning.after(
 					element('p', { className: 'note', text: '這是字典的常見意思，在這句裡可能不同，請對照例句。' }),
 				);

@@ -113,8 +113,9 @@ export async function setLearned(term: string, learned: boolean, now = Date.now(
 export async function saveExplanation(
 	term: string,
 	sentence: string,
-	{ sentence: translation, meaning }: Explanation,
+	{ sentence: translation, meaning: found, likely }: Explanation,
 ) {
+	const meaning = found ?? likely;
 	await db.words
 		.where('id')
 		.equals(normalizeTerm(term))

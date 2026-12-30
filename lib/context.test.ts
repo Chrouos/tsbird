@@ -57,3 +57,21 @@ test('marks the word itself', async () => {
 	expect(model).toHaveBeenCalledWith('A “fox” ran.');
 	expect(result).toMatchObject({ value: { meaning: '狐狸' } });
 });
+
+test('without a meaning in the sentence, offers one for the part of speech', async () => {
+	const translate = async (text: string) => ({
+		ok: true as const,
+		value:
+			text === 'loom'
+				? { translation: '織布機', senses: [n('織布機'), { pos: 'vi', terms: ['隱現'] }] }
+				: { translation: '岩石從乾旱的鄉間出現。', senses: [] },
+	});
+	const request = { term: 'loom', sentence: 'Rocks loom out of the dry country.' };
+	const model = async () => '岩石從乾旱的鄉間出現。';
+	const sentence = '岩石從乾旱的鄉間出現。';
+	expect(await explain(request, translate, model, () => 'verb')).toEqual({
+		ok: true,
+		value: { sentence, meaning: null, likely: '隱現' },
+	});
+	expect(await explain(request, translate, model)).toEqual({ ok: true, value: { sentence, meaning: null } });
+});

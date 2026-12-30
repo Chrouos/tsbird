@@ -1,12 +1,15 @@
 import type { Result } from './result.ts';
+import { fitting, type PartOfSpeech } from './part-of-speech.ts';
 import { splitAtTerm } from './text.ts';
-import type { Sense, TranslateError, Translator } from './translate.ts';
+import { shortGloss, type Sense, type TranslateError, type Translator } from './translate.ts';
 
 export type Explanation = {
 	/** The whole sentence in Chinese. */
 	sentence: string;
 	/** What the word means in it, or null when that is not certain enough. */
 	meaning: string | null;
+	/** Without a meaning: the most common one for the word's part of speech here. It may still be wrong. */
+	likely?: string;
 };
 
 const MARKS = [
@@ -23,6 +26,7 @@ export async function explain(
 	{ term, sentence }: { term: string; sentence: string },
 	translate: Translator,
 	translateWithModel: (text: string) => Promise<string>,
+	partOfSpeech: (sentence: string, term: string) => PartOfSpeech | null = () => null,
 ): Promise<Result<Explanation, TranslateError>> {
 	const plain = await translate(sentence);
 	if (!plain.ok) return plain;
@@ -32,6 +36,9 @@ export async function explain(
 	if (!parts) return { ok: true, value: { sentence: translation, meaning: null } };
 	// A phrase may have no translation by itself and still have one in its sentence.
 	const senses = entry.ok ? entry.value.senses : [];
+	const pos = partOfSpeech(sentence, term);
+	const likelySenses = pos ? fitting(senses, pos) : [];
+	const quotes: string[] = [];
 
 	let meaning: string | null = null;
 	try {
@@ -40,14 +47,18 @@ export async function explain(
 			const quoted = await translateWithModel(
 				`${parts.before}${open}${parts.match}${close}${parts.after}`,
 			);
-			meaning = pickMeaning({ term, senses, sentence: translation, quoted });
+			quotes.push(quoted);
+			meaning = pickMeaning({ term, senses: pos ? likelySenses : senses, sentence: translation, quoted });
 			if (meaning) break;
 		}
+		// The tagger may be wrong, so the other parts of speech come after it.
+		for (const quoted of quotes) meaning ??= pickMeaning({ term, senses, sentence: translation, quoted });
 	} catch (error) {
 		// The sentence is still worth showing without it.
 		console.error('Could not translate the marked sentence', error);
 	}
-	return { ok: true, value: { sentence: translation, meaning } };
+	const likely = meaning === null && likelySenses.length > 0 ? { likely: shortGloss(likelySenses) } : {};
+	return { ok: true, value: { sentence: translation, meaning, ...likely } };
 }
 
 /** Too common in any sentence to show that a one-character meaning was used. */

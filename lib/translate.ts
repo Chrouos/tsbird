@@ -25,6 +25,8 @@ export type Dictionary = {
 	words: Record<string, Sense[]>;
 	/** From an inflection to its lemma, such as "ran" to "run". */
 	forms: Record<string, string>;
+	/** The same for inflections that are also words of their own, such as "felt" to "feel". */
+	lemmas: Record<string, string>;
 	/** For words and inflections, without slashes. */
 	phonetics: Record<string, string>;
 };
@@ -63,7 +65,7 @@ export function createTranslator(
 const EDGE_PUNCTUATION = /^[\p{Ps}\p{Pe}\p{Pi}\p{Pf}\p{Pd}"'.,;:!?…*]+|[\p{Ps}\p{Pe}\p{Pi}\p{Pf}\p{Pd}"'.,;:!?…*]+$/gu;
 
 function findEntry(
-	{ words, forms, phonetics }: Dictionary,
+	{ words, forms, lemmas, phonetics }: Dictionary,
 	text: string,
 ): Omit<Translation, 'translation'> | null {
 	const term = normalizeTerm(text).replaceAll('’', "'");
@@ -73,7 +75,11 @@ function findEntry(
 	// The term comes first as it is, because of entries such as "a.m." and "-able".
 	for (const key of [term, word, phrase]) {
 		const phonetic = Object.hasOwn(phonetics, key) ? phonetics[key] : undefined;
-		if (Object.hasOwn(words, key)) return { senses: words[key]!, phonetic };
+		if (Object.hasOwn(words, key)) {
+			const own = words[key]!;
+			const lemma = Object.hasOwn(lemmas, key) ? lemmas[key]! : undefined;
+			return lemma ? { senses: join(own, words[lemma]!), phonetic, lemma } : { senses: own, phonetic };
+		}
 		if (Object.hasOwn(forms, key)) {
 			// The lemma's own form note is about another word, as with "lay" for "laid".
 			const lemma = forms[key]!;
@@ -83,11 +89,23 @@ function findEntry(
 	return null;
 }
 
+/** Adds the meanings of the lemma after the word's own. */
+function join(own: Sense[], ofLemma: Sense[]): Sense[] {
+	const joined = own.map(({ pos, terms }) => ({ pos, terms: [...terms] }));
+	for (const { pos, terms } of ofLemma) {
+		if (pos === 'form') continue;
+		const known = joined.find((sense) => sense.pos === pos);
+		if (known) known.terms = [...new Set([...known.terms, ...terms])];
+		else joined.push({ pos, terms });
+	}
+	return joined;
+}
+
 const SHORT_GLOSS = 8;
 /** The model often writes English marks after Chinese. */
 const FULL_WIDTH: Record<string, string> = { ',': '，', ';': '；', ':': '：', '?': '？', '!': '！' };
 
-function shortGloss(senses: Sense[]): string {
+export function shortGloss(senses: Sense[]): string {
 	const terms = senses.flatMap((sense) => sense.terms);
 	const plain = terms.map((term) => term.replace(/[(（[<][^)）\]>]*[)）\]>]/g, '').trim());
 	return plain.find((term) => term && term.length <= SHORT_GLOSS) ?? terms[0]!;
