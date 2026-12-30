@@ -13,6 +13,7 @@ describe('markDeclarations', () => {
 		const wavy = markDeclarations({ ...DEFAULT_STYLE, shape: 'wavy' }, 1);
 		expect(wavy).toContain('underline wavy');
 		expect(wavy).toContain('background-color: transparent');
+		expect(wavy).toContain('text-decoration-skip-ink: none');
 	});
 });
 

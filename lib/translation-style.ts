@@ -55,7 +55,7 @@ export function translationDeclarations({ look, color, opacity }: TranslationSty
 		case 'underline':
 		case 'dotted':
 		case 'wavy':
-			return `${text} text-decoration: underline ${look === 'underline' ? 'solid' : look} 1.5px ${faint(70)}; text-underline-offset: 0.3em;`;
+			return `${text} text-decoration: underline ${look === 'underline' ? 'solid' : look} 1.5px ${faint(70)}; text-underline-offset: 0.3em; text-decoration-skip-ink: none;`;
 		case 'highlight':
 			return `opacity: ${opacity / 100}; padding: 0.1em 0.25em; border-radius: 0.2em; background: ${faint(22)}; -webkit-box-decoration-break: clone; box-decoration-break: clone;`;
 		case 'box':

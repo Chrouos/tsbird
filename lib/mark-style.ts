@@ -55,7 +55,8 @@ export function markDeclarations({ shape, color, fades }: MarkStyle, level: Leve
 	if (shape === 'marker') return `background-color: ${paint};`;
 	const line = shape === 'underline' ? 'solid' : shape;
 	const width = shape === 'wavy' ? 2 : 3;
-	return `background-color: transparent; text-decoration: underline ${line} ${width}px ${paint};`;
+	// Without the last one the line breaks at letters such as p and y.
+	return `background-color: transparent; text-decoration: underline ${line} ${width}px ${paint}; text-decoration-skip-ink: none;`;
 }
 
 export function markRules(style: MarkStyle, selectorOf: (level: Level) => string): string {

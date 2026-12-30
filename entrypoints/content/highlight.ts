@@ -8,7 +8,7 @@ const STYLES: Style[] = [1, 2, 3, 'looked-up'];
 const nameOf = (style: Style) =>
 	style === 'looked-up' ? 'tsbird-looked-up' : `tsbird-level-${style}`;
 
-const LOOKED_UP = `::highlight(${nameOf('looked-up')}) { text-decoration: underline 2px #4a9fe8; }`;
+const LOOKED_UP = `::highlight(${nameOf('looked-up')}) { text-decoration: underline 2px #4a9fe8; text-decoration-skip-ink: none; }`;
 
 export type Marker = {
 	add: (range: Range, style: Style) => void;
