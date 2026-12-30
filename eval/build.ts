@@ -1,6 +1,9 @@
-/** Picks the sentences. Holds back 30 % of the words, so no word is in both parts. */
+/**
+ * Picks the sentences. Holds back 30 % of the words, so no word is in both parts.
+ * `fresh` picks others instead, of words that are in neither part.
+ */
 import { createHash } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { splitAtTerm } from '../lib/text.ts';
 import { cache, loadChinese, loadWordnet, readSemcor, type Item } from './corpus.ts';
@@ -27,13 +30,16 @@ for await (const one of readSemcor(byKey)) {
 usable.sort((a, b) => hash(a.file + a.term) - hash(b.file + b.term));
 const perLemma = new Map<string, number>();
 const items: Item[] = [];
+const fresh = process.argv[2] === 'fresh';
+const file = path.join(cache, fresh ? 'items-fresh.json' : 'items.json');
+const used = new Set(fresh ? (JSON.parse(await readFile(path.join(cache, 'items.json'), 'utf8')) as Item[]).map(({ lemma }) => lemma) : []);
 for (const { file, ...one } of usable) {
+	if (used.has(one.lemma)) continue;
 	const seen = perLemma.get(one.lemma) ?? 0;
 	if (seen >= PER_LEMMA) continue;
 	perLemma.set(one.lemma, seen + 1);
-	items.push({ id: `${file}:${one.term}`, ...one, split: hash(one.lemma) % 10 < 3 ? 'holdout' : 'dev' });
+	items.push({ id: `${file}:${one.term}`, ...one, split: fresh ? 'fresh' : hash(one.lemma) % 10 < 3 ? 'holdout' : 'dev' });
 	if (items.length === WANTED) break;
 }
-await writeFile(path.join(cache, 'items.json'), JSON.stringify(items));
+await writeFile(file, JSON.stringify(items));
 console.log(why, 'usable', usable.length, 'picked', items.length, 'holdout', items.filter(({ split }) => split === 'holdout').length, 'words', perLemma.size);
-console.log(items.filter(({ split }) => split === 'dev').slice(0, 6));

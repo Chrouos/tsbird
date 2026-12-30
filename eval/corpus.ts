@@ -15,7 +15,7 @@ export type Item = {
 	pos: string;
 	/** The senses that people chose for this word in this sentence. */
 	gold: string[];
-	split: 'dev' | 'holdout';
+	split: 'dev' | 'holdout' | 'fresh';
 };
 
 const SS_TYPES = ['', 'n', 'v', 'a', 'r', 'a'];
