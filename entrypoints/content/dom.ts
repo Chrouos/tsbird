@@ -49,6 +49,7 @@ const ICONS = {
 	book: 'M10 5c-1.8-1.4-4.2-1.8-7-1.7v12c2.8-.1 5.2.3 7 1.7 1.8-1.4 4.2-1.8 7-1.7v-12c-2.8-.1-5.2.3-7 1.7zM10 5v12',
 	minus: 'M5 10h10',
 	plus: 'M5 10h10M10 5v10',
+	download: 'M10 3v9.5M6 8.75l4 4 4-4M3.5 16.5h13',
 	paragraph: 'M3 4h14M3 7.5h9M5.5 12h11.5M5.5 15.5h8',
 };
 export type Icon = keyof typeof ICONS;

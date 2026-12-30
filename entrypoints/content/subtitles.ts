@@ -15,9 +15,11 @@ import {
 	type SubtitleLayout,
 } from '@/lib/subtitle-layout';
 import { collapseWhitespace, hasLatinLetters, isChinese } from '@/lib/text';
+import { fileName, toText, Transcript } from '@/lib/transcript';
 import type { Vocabulary } from '@/lib/vocabulary';
 import { element, ISOLATED_EVENTS, moveIntoFullscreen, showOnTop } from './dom';
-import { MAX_LENGTH } from './lookup';
+import { ERROR_TEXT } from './error-text';
+import { MAX_LENGTH, type LookupError } from './lookup';
 import { createPlayerMenu } from './player-menu';
 import { splitWords, type Selected } from './selection';
 import css from './subtitles.css?inline';
@@ -120,6 +122,7 @@ export async function createSubtitles(
 					const { [player.name]: _, ...positions } = layout.positions;
 					changeLayout({ ...layout, positions });
 				},
+				download: () => void download(),
 				onToggleMenu: () => setMenuOpen(!menuOpen),
 			});
 			for (const part of [caption, controls.opener, controls.menu]) {
@@ -161,6 +164,10 @@ export async function createSubtitles(
 	let observed: Element | null = null;
 	/** Stays as it was between two captions. */
 	let isAlreadyChinese = false;
+	let transcript = new Transcript();
+	let transcriptOf = '';
+	let downloadStatus = '';
+	let isDownloading = false;
 	const mutations = new MutationObserver(() => refresh());
 	ctx.onInvalidated(() => mutations.disconnect());
 
@@ -200,6 +207,7 @@ export async function createSubtitles(
 		// There is nothing to translate or to look up then, so the player shows them as always.
 		hideOriginal.disabled = !replaces || isAlreadyChinese;
 		watchPlayer(replaces ? document.querySelector(player.layer) : null);
+		remember(isAlreadyChinese ? null : caption, video);
 		refreshOpener(parts, video);
 
 		// The words must not change under the pointer or under an open card.
@@ -217,6 +225,63 @@ export async function createSubtitles(
 		parts.caption.classList.toggle('rolls-up', caption.rollsUp);
 		showOnTop(parts.caption);
 		placeInVideo(parts, video);
+	}
+
+	function remember(caption: Caption | null, video: HTMLVideoElement | null) {
+		// YouTube keeps the video in the query, and both sites change it without loading a page.
+		const current = `${location.pathname} ${new URLSearchParams(location.search).get('v') ?? ''}`;
+		if (current !== transcriptOf) {
+			transcriptOf = current;
+			transcript = new Transcript();
+			downloadStatus = '';
+		}
+		if (!video) return;
+		const texts = caption ? (caption.rollsUp ? caption.lines : [caption.text]) : [];
+		transcript.see(texts, video.currentTime, { grows: caption?.rollsUp });
+	}
+
+	/** Saves the captions seen so far. Those without Chinese are translated first. */
+	async function download() {
+		if (isDownloading) return;
+		isDownloading = true;
+		const seen = transcript;
+		const title = document.title;
+		const report = (status: string) => {
+			if (seen !== transcript) return;
+			downloadStatus = status;
+			refresh();
+		};
+		try {
+			const { lines } = seen;
+			const missing = [
+				...new Set(
+					lines
+						.filter(({ text, translation }) => !translation && hasLatinLetters(text) && text.length <= MAX_LENGTH)
+						.map(({ text }) => text),
+				),
+			];
+			let error: LookupError | null = null;
+			for (const [index, text] of missing.entries()) {
+				report(`翻譯中… ${index + 1}／${missing.length}`);
+				const result = await send({ type: 'translate', text });
+				if (result.ok) {
+					seen.translated(text, result.value.translation);
+				} else if (result.error !== 'no-translation') {
+					// The next ones would fail in the same way.
+					error = result.error;
+					break;
+				}
+			}
+			saveFile(fileName(title), toText(lines));
+			const without = lines.filter(({ translation }) => !translation).length;
+			report(
+				without === 0
+					? '已下載'
+					: `已下載，有 ${without} 句沒有翻譯。${error ? ERROR_TEXT[error] : ''}`,
+			);
+		} finally {
+			isDownloading = false;
+		}
 	}
 
 	/** A new caption is replaced before it is painted, so the player's own never flashes. */
@@ -277,7 +342,10 @@ export async function createSubtitles(
 		current.requested = true;
 		try {
 			const result = await send({ type: 'translate', text: current.text });
-			if (result.ok) current.translation = result.value.translation;
+			if (result.ok) {
+				current.translation = result.value.translation;
+				transcript.translated(current.text, result.value.translation);
+			}
 		} finally {
 			busy = false;
 			refresh();
@@ -307,7 +375,7 @@ export async function createSubtitles(
 			menu.hidePopover();
 			return;
 		}
-		update(settings!, layout, { isMoved: player.name in layout.positions, isAlreadyChinese });
+		update(settings!, layout, { isMoved: player.name in layout.positions, isAlreadyChinese, seen: transcript.size, downloadStatus });
 		showOnTop(opener);
 		const place = openerPlace(player.controls, video.getBoundingClientRect());
 		// The controls may be gone while the pointer is still on the sparrow. It then stays there.
@@ -479,6 +547,15 @@ export async function createSubtitles(
 			refresh();
 		},
 	};
+}
+
+function saveFile(name: string, text: string) {
+	const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+	const link = element('a');
+	link.href = url;
+	link.download = name;
+	link.click();
+	setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
 function drawWords(text: string, clickable: boolean): Node[] {
