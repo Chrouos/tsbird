@@ -1,8 +1,8 @@
 Third-party notices for tsbird
 ==============================
 
-tsbird packages these files in the folder "offline". scripts/assets.ts in the
-tsbird source records where each file comes from and its checksum.
+tsbird packages the files of 1 to 3 in the folder "offline". scripts/assets.ts in
+the tsbird source records where each file comes from and its checksum.
 
 
 1. English to Traditional Chinese dictionary (dictionary.json)
@@ -35,12 +35,20 @@ The engine is built from, among others:
   SentencePiece, https://github.com/browsermt/sentencepiece
 
 
-A. MIT License (ECDICT)
------------------------
+4. Parts of speech (part of the scripts of tsbird)
+
+compromise 14.22.1, https://github.com/spencermountain/compromise
+Copyright (c) 2026 Spencer Kelly. MIT License, see A below.
+It includes efrt and suffix-thumb by the same author, also under the MIT License.
+
+
+A. MIT License (ECDICT, compromise)
+-----------------------------------
 
 MIT License
 
 Copyright (c) 2025 Linwei
+Copyright (c) 2026 Spencer Kelly
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

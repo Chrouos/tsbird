@@ -31,7 +31,7 @@ tsbird 是一個 Chrome 擴充功能，幫你從網頁上學英文：選取文�
 
 ## 翻譯怎麼運作
 
-- 單字和常見片語查 ECDICT 字典，顯示各詞性的意思。tsbird 會再翻譯整個句子，從中挑出單字在這一句的意思。挑不出來時，卡片會提醒你對照例句。過去式、複數等變化形會找到原形。
+- 單字和常見片語查 ECDICT 字典，顯示各詞性的意思。tsbird 會再翻譯整個句子，從中挑出單字在這一句的意思。挑不出來時，卡片會提醒你對照例句。過去式、複數等變化形會找到原形，並依照單字在句子裡的詞性挑選意思。
 - 字典裡沒有的文字，例如整個句子，交給 Mozilla 為 Firefox 訓練的翻譯模型。這個模型不擅長單字和短片語，翻不出來時請改選整個句子。
 - 卡片裡的例句翻譯也來自這個模型，所以會比單字的意思晚一點出現。
 - 在「設定」可以把句子的翻譯引擎換成 Chrome 內建翻譯（免費，需要桌面版 Chrome 138 以上），或 Claude Haiku 5.5（需要自己的 API 金鑰，會產生費用）。單字一律先查字典。Chrome 內建翻譯不能用時，會改用離線模型。
@@ -67,6 +67,7 @@ tsbird 是一個 Chrome 擴充功能，幫你從網頁上學英文：選取文�
 | [ECDICT](https://github.com/skywind3000/ECDICT) | 英漢字典 | MIT |
 | [Firefox Translations](https://github.com/mozilla/translations) | 英文到繁體中文的翻譯模型 | MPL-2.0 |
 | [Bergamot Translator](https://github.com/browsermt/bergamot-translator) | 在瀏覽器裡執行模型 | MPL-2.0 |
+| [compromise](https://github.com/spencermountain/compromise) | 判斷單字在句子裡的詞性 | MIT |
 | [opencc-js](https://github.com/nk2028/opencc-js) | 建置時把字典轉成臺灣用語 | MIT、Apache-2.0 |
 
 授權全文在 [`public/THIRD-PARTY-NOTICES.txt`](public/THIRD-PARTY-NOTICES.txt)，也會放進擴充功能裡。
