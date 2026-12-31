@@ -14,6 +14,8 @@ import { normalizeTerm } from '@/lib/text';
 import { sendToPage, type Message, type OffscreenRequest, type Reply, type View } from '@/lib/messages';
 
 const DUE_ALARM = 'due';
+/** Short enough that Chrome does not stop the background, which it does after 30 seconds without work. */
+const EXPLAIN_RETRY_MS = [2_000, 10_000];
 
 export default defineBackground(() => {
 	browser.runtime.onMessage.addListener((message: Message, _sender, sendResponse) => {
@@ -145,7 +147,7 @@ async function save(word: NewWord): Promise<Reply<'save'>> {
 /** Runs after the answer, because it may have to load the model first. */
 async function explainSaved({ term, context: { sentence, translation } }: NewWord) {
 	if (translation || normalizeTerm(sentence) === normalizeTerm(term)) return;
-	const result = await explain(term, sentence);
+	const result = await explainWithRetries(term, sentence);
 	if (!result.ok) return;
 	try {
 		await saveExplanation(term, sentence, result.value);
@@ -153,6 +155,18 @@ async function explainSaved({ term, context: { sentence, translation } }: NewWor
 	} catch (error) {
 		console.error('Could not save the translation of the sentence', error);
 	}
+}
+
+/** Nobody sees this failure, so nobody else would try again. */
+async function explainWithRetries(term: string, sentence: string): Promise<Reply<'explain'>> {
+	let result = await explain(term, sentence);
+	for (const delay of EXPLAIN_RETRY_MS) {
+		// The other errors last until the reader changes something.
+		if (result.ok || !['engine', 'claude-unreachable'].includes(result.error)) break;
+		await new Promise((resolve) => setTimeout(resolve, delay));
+		result = await explain(term, sentence);
+	}
+	return result;
 }
 
 async function openReview(view: View): Promise<Reply<'openReview'>> {

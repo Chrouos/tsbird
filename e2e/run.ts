@@ -96,6 +96,30 @@ async function holdNextAnswer(): Promise<() => Promise<void>> {
 	return () => background.evaluate(() => (globalThis as any).releaseAnswer());
 }
 
+/** Lets the engine fail for sentences, as when it stops. Returns how to repair it, which fails if nothing asked. */
+async function breakExplanations(): Promise<() => Promise<void>> {
+	await background.evaluate(() => {
+		const { runtime } = chrome;
+		const send = runtime.sendMessage;
+		let failures = 0;
+		runtime.sendMessage = async (message: any) => {
+			if (message.type !== 'explainOffscreen') return Reflect.apply(send, runtime, [message]);
+			failures++;
+			return { ok: false, error: 'engine' };
+		};
+		Object.assign(globalThis, {
+			repairExplanations: () => {
+				runtime.sendMessage = send;
+				return failures;
+			},
+		});
+	});
+	return async () => {
+		const failures = await background.evaluate(() => (globalThis as any).repairExplanations());
+		assert(failures > 0, 'the engine was asked while it was broken');
+	};
+}
+
 /** A script in the page can wait forever, and Playwright's own timeouts do not cover that. */
 const STEP_MS = 20_000;
 
@@ -304,7 +328,9 @@ try {
 		await article.keyboard.press('Escape');
 	});
 
+	let repairExplanations!: () => Promise<void>;
 	await step('the toolbar saves without opening the card', async () => {
+		repairExplanations = await breakExplanations();
 		const release = await holdNextAnswer();
 		await select('#second');
 		await inToolbar('加入字典').click();
@@ -317,6 +343,17 @@ try {
 		await shoot(article, 'toolbar-saved');
 		await article.mouse.click(10, 10);
 		await toolbar.waitFor({ state: 'detached' });
+	});
+
+	await step('a sentence is translated later when the engine failed during the save', async () => {
+		const page = await context.newPage();
+		await page.goto(new URL('/review.html#dictionary', background.url()).href);
+		const row = page.getByRole('row').filter({ hasText: 'meticulous' });
+		await row.waitFor();
+		assert.equal(await row.getByText(/檔案/).count(), 0);
+		await repairExplanations();
+		await row.getByText(/檔案/).waitFor();
+		await page.close();
 	});
 
 	await step('a failed toolbar save opens the card, and retrying saves', async () => {
