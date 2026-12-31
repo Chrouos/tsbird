@@ -9,6 +9,7 @@ A reader selects English on a web page and gets Chinese: a small translation und
 - `lookup-alt-click` translates a word without the toolbar, also inside a link.
 - `lookup-card` shows phonetics, senses, and the translated example sentence.
 - `lookup-sentence` translates a sentence with the offline model.
+- `lookup-passage` keeps the card for a long selection short: the English small and cut at two lines, the Chinese as the main text, no repeated example.
 - `lookup-save` adds the word to the dictionary.
 - `lookup-speak` reads the text aloud.
 
@@ -100,6 +101,45 @@ console.log(await chinese.innerText());
 await article.keyboard.press('Escape');
 ```
 
+- **Part of a sentence.** Drag from `The` to `Court`, press 翻譯, then click the Chinese. The card shows the English smaller than the Chinese, without a scroll box, and does not repeat the sentence. Saving still stores the whole sentence with its translation.
+
+```js
+await article.locator('h1').click();
+const passage = 'The new law was struck down by the Supreme Court';
+const ends = await article.locator('#sentence').evaluate((node, length) => {
+	const range = document.createRange();
+	range.setStart(node.firstChild, 0);
+	range.setEnd(node.firstChild, length);
+	const { left, right, top, height } = range.getBoundingClientRect();
+	return { left, right, y: top + height / 2 };
+}, passage.length);
+await article.mouse.move(ends.left + 1, ends.y);
+await article.mouse.down();
+await article.mouse.move(ends.right, ends.y, { steps: 8 });
+await article.mouse.up();
+assert.equal(await article.evaluate(() => getSelection().toString()), passage);
+await toolbar.getByRole('button', { name: '翻譯', exact: true }).click();
+await article.getByRole('button', { name: /最高法院/ }).click();
+await card.locator('.translation').getByText(/最高法院/).waitFor();
+const size = (locator) => locator.evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
+const term = card.locator('.term');
+assert.equal(await term.innerText(), passage);
+assert((await size(term)) < (await size(card.locator('.translation'))));
+assert.equal(await term.evaluate((node) => getComputedStyle(node).overflowY), 'hidden');
+assert.equal(await card.locator('.example').count(), 0);
+await card.evaluate((node) => Promise.all(node.getAnimations().map(({ finished }) => finished)));
+await shot(article, 'lookup-passage');
+await card.getByRole('button', { name: '加入字典' }).click();
+await card.getByRole('button', { name: '已加入' }).waitFor();
+await shot(article, 'lookup-passage-saved');
+const kept = (await words()).find(({ term }) => term === passage);
+assert.equal(kept.contexts[0].sentence, 'The new law was struck down by the Supreme Court on Tuesday.');
+assert.match(kept.contexts[0].translation, /星期二|週二|周二/);
+await article.keyboard.press('Escape');
+await card.waitFor({ state: 'detached' });
+return kept.contexts;
+```
+
 - **Direct click.** Turn on 「單擊英文單字就翻譯」 in 設定, then click a word once.
 
 ```js
@@ -120,5 +160,8 @@ await settings.close();
 - The card first shows the dictionary's most common meaning and the example says 「翻譯例句中…」. Both change once the model answers, so wait for the final text.
 - The first sentence of a run loads the model, which is slower than later ones.
 - Text over 60 characters or on more than one line opens the card instead of the inline translation.
+- The page keeps its selection after Esc. A drag that starts on selected text moves the text instead of selecting, so click elsewhere first.
+- The card fades in for 140 ms. Wait for its animations before a screenshot taken right after it opens.
+- A selection over 40 characters gets the card for passages, which has no example. Shorter text gets the card for words.
 - A saved word shows 已在字典 in place of 加入字典, so use a fresh run to prove saving.
 - `#unknown` (`agentic`) has no translation on purpose, and shows 「請改選整個句子」.
