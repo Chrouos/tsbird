@@ -56,6 +56,26 @@ await article.keyboard.press('Escape');
 assert.equal((await words())[0].learnedAt, undefined);
 ```
 
+- **Learned, then inflected.** While `conduct` is learned, `conducted` is known as the same word.
+
+```js
+await article.locator('tsbird-words .label').first().click();
+await card.getByRole('button', { name: '我學會了' }).click();
+await card.getByText('已學會').waitFor();
+await article.keyboard.press('Escape');
+await article.evaluate(() => {
+	document.querySelector('#again').innerHTML = 'She <span id="inflected">conducted</span> the survey, and he conducts another one.';
+});
+await article.locator('#inflected').click({ modifiers: ['Alt'] });
+await article.locator('tsbird-ui button').first().click();
+await card.getByText('已學會').waitFor();
+await shot(article, 'marks-learned-inflected');
+await card.getByRole('button', { name: '繼續學' }).click();
+await article.locator('tsbird-words .label').nth(2).waitFor();
+await article.keyboard.press('Escape');
+assert.deepEqual((await words()).map(({ id }) => id), ['conduct']);
+```
+
 - **Toggle.** Turn 標出正在學的單字 off in the popup. The marks go without a reload. Turn it on again.
 
 ```js

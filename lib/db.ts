@@ -4,6 +4,7 @@ import { isLearned } from './mastery';
 import type { ReviewCard, ReviewLog } from './schedule';
 import { normalizeTerm } from './text';
 import type { Translation } from './translate';
+import { toEntry, Vocabulary } from './vocabulary';
 
 export type Context = {
 	sentence: string;
@@ -47,9 +48,20 @@ class TsbirdDatabase extends Dexie {
 
 export const db = new TsbirdDatabase();
 
+/**
+ * The id of the saved word that a term is, also when the term is an inflection of it.
+ * Pages cannot tell for learned words, because they only get those still being learned.
+ */
+async function findId(term: string): Promise<string> {
+	const id = normalizeTerm(term);
+	if (await db.words.get(id)) return id;
+	const entries = (await db.words.toArray()).map((word) => toEntry(word, meaningOf(word)));
+	return new Vocabulary(entries).match(id)?.id ?? id;
+}
+
 export function saveWord({ context, ...entry }: NewWord, now = Date.now()): Promise<void> {
 	return db.transaction('rw', db.words, async () => {
-		const id = normalizeTerm(entry.term);
+		const id = await findId(entry.term);
 		const word = (await db.words.get(id)) ?? {
 			...entry,
 			id,
@@ -91,13 +103,13 @@ export async function saveMeaning(id: string, meaning: string) {
 export type WordStatus = 'new' | 'learning' | 'learned';
 
 export async function wordStatus(term: string): Promise<WordStatus> {
-	const word = await db.words.get(normalizeTerm(term));
+	const word = await db.words.get(await findId(term));
 	return !word ? 'new' : isLearned(word) ? 'learned' : 'learning';
 }
 
 /** A word that is learned again starts over when its reviews had already shown it is known. */
 export async function setLearned(term: string, learned: boolean, now = Date.now()) {
-	const id = normalizeTerm(term);
+	const id = await findId(term);
 	const changed = await db.words.where('id').equals(id).modify((word) => {
 		if (learned) {
 			word.learnedAt = now;
@@ -118,7 +130,7 @@ export async function saveExplanation(
 	const meaning = found ?? likely;
 	await db.words
 		.where('id')
-		.equals(normalizeTerm(term))
+		.equals(await findId(term))
 		.modify((word) => {
 			for (const context of word.contexts) {
 				if (context.sentence !== sentence) continue;

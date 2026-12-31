@@ -9,6 +9,8 @@ import {
 	saveExplanation,
 	saveMeaning,
 	saveWord,
+	setLearned,
+	wordStatus,
 	type NewWord,
 } from './db';
 import { gradeWord, previewGrades } from './schedule';
@@ -117,6 +119,38 @@ describe('saving', () => {
 		const word = await stored('fox');
 		expect(word.contexts).toHaveLength(3);
 		expect(word.dueAt).toBeGreaterThan(START);
+	});
+});
+
+describe('an inflection of a saved word', () => {
+	const conduct = { ...newWord('conduct', 'They conduct research.'), senses: [{ pos: 'v', terms: ['進行'] }] };
+	const conducted = { ...newWord('conducted', 'She conducted it.'), senses: conduct.senses };
+
+	test('is the same word, also after it was learned', async () => {
+		await saveWord(conduct, START);
+		expect(await wordStatus('conducted')).toBe('learning');
+		await setLearned('conduct', true, START);
+		expect(await wordStatus('Conducted')).toBe('learned');
+		expect(await wordStatus('conductor')).toBe('new');
+	});
+
+	test('adds its sentence to that word, which is then learned again', async () => {
+		await saveWord(conduct, START);
+		await setLearned('conducted', true, START);
+		await saveWord(conducted, START + 1);
+		await saveExplanation('conducted', 'She conducted it.', { sentence: '她進行了。', meaning: '進行' });
+		expect(await db.words.count()).toBe(1);
+		const word = await stored('conduct');
+		expect(word.learnedAt).toBeUndefined();
+		expect(word.contexts.map(({ translation }) => translation)).toEqual([undefined, '她進行了。']);
+	});
+
+	test('stays a word of its own when it was saved as one', async () => {
+		await saveWord(conducted, START);
+		await db.words.add({ ...(await stored('conducted')), id: 'conduct', term: 'conduct' });
+		await setLearned('conducted', true, START);
+		expect(await wordStatus('conducted')).toBe('learned');
+		expect(await wordStatus('conduct')).toBe('learning');
 	});
 });
 
