@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
+import { createBackup, readBackup, restoreBackup } from '@/lib/backup';
 import { db, meaningOf, restoreWord, setLearned, type Word } from '@/lib/db';
 import { formatDuration } from '@/lib/duration';
 import { isLearned, levelOf } from '@/lib/mastery';
@@ -85,7 +86,7 @@ export function Dictionary() {
 							value={search}
 							onChange={(event) => setSearch(event.target.value)}
 						/>
-						<button type="button" onClick={() => download(toCsv(words))}>
+						<button type="button" onClick={() => download(toCsv(words), 'text/csv', 'csv')}>
 							匯出 CSV
 						</button>
 						<a className="primary button" href="#review">
@@ -148,7 +149,80 @@ export function Dictionary() {
 					)}
 				</>
 			)}
+			<Backup isEmpty={words.length === 0} />
 		</>
+	);
+}
+
+/** The dictionary is only in this browser, so a file is the way to keep it or to move it. */
+function Backup({ isEmpty }: { isEmpty: boolean }) {
+	const file = useRef<HTMLInputElement>(null);
+	const [busy, setBusy] = useState(false);
+	const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+
+	async function save() {
+		setMessage(null);
+		try {
+			download(await createBackup(), 'application/json', 'json');
+		} catch (error) {
+			console.error('Could not make a backup', error);
+			setMessage({ text: '沒有備份成功，請再試一次。', error: true });
+		}
+	}
+
+	async function restore({ currentTarget: input }: ChangeEvent<HTMLInputElement>) {
+		const [chosen] = input.files ?? [];
+		if (!chosen) return;
+		setBusy(true);
+		setMessage(null);
+		try {
+			const backup = readBackup(await chosen.text());
+			if (!backup) {
+				setMessage({ text: '這不是 tsbird 的備份檔，或檔案已經損壞。字典沒有更動。', error: true });
+				return;
+			}
+			const { added, merged } = await restoreBackup(backup);
+			setMessage({ text: `已還原。新增 ${added} 個單字，合併 ${merged} 個原本就有的單字。` });
+		} catch (error) {
+			console.error('Could not restore the backup', error);
+			setMessage({ text: '沒有還原成功，字典沒有更動。請再試一次。', error: true });
+		} finally {
+			// Choosing the same file again must count as a change.
+			input.value = '';
+			setBusy(false);
+		}
+	}
+
+	return (
+		<section className="backup" aria-labelledby="backup-heading">
+			<h2 id="backup-heading">備份</h2>
+			<p className="muted">
+				備份檔包含所有單字、例句和複習進度，不含設定。還原只會加入和合併，不會刪掉現有的單字。
+			</p>
+			<div className="backup-actions">
+				{!isEmpty && (
+					<button type="button" onClick={() => void save()}>
+						下載備份
+					</button>
+				)}
+				<button type="button" disabled={busy} onClick={() => file.current?.click()}>
+					從備份還原
+				</button>
+				<input
+					ref={file}
+					type="file"
+					accept=".json,application/json"
+					aria-label="備份檔"
+					hidden
+					onChange={(event) => void restore(event)}
+				/>
+				{message && (
+					<p className={message.error ? 'error' : 'muted'} role={message.error ? 'alert' : 'status'}>
+						{message.text}
+					</p>
+				)}
+			</div>
+		</section>
 	);
 }
 
@@ -244,11 +318,11 @@ export function LearnedButton({ word, onDone }: { word: Word; onDone?: () => voi
 	);
 }
 
-function download(csv: string) {
-	const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+function download(text: string, type: string, extension: string) {
+	const url = URL.createObjectURL(new Blob([text], { type }));
 	const link = document.createElement('a');
 	link.href = url;
-	link.download = `tsbird-${new Date().toISOString().slice(0, 10)}.csv`;
+	link.download = `tsbird-${new Date().toISOString().slice(0, 10)}.${extension}`;
 	link.click();
 	setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }

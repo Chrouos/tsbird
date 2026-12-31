@@ -149,6 +149,29 @@ export function restoreWord(word: Word): Promise<void> {
 	});
 }
 
+/**
+ * Joins two copies of one word. The progress comes from the copy that was reviewed last, or
+ * from the older one when that does not tell. Sentences and the reader's own meaning stay.
+ */
+export function mergeWords(current: Word, saved: Word): Word {
+	const reviewed = lastReview(saved) - lastReview(current);
+	const prefersSaved = reviewed > 0 || (reviewed === 0 && saved.createdAt < current.createdAt);
+	const [base, other] = prefersSaved ? [saved, current] : [current, saved];
+	const contexts = other.contexts
+		.reduce(addContext, base.contexts)
+		.toSorted((a, b) => a.savedAt - b.savedAt);
+	const edited = [base, other].find(({ isEdited }) => isEdited);
+	if (!edited) return { ...base, contexts };
+	return {
+		...base,
+		translation: edited.translation,
+		isEdited: true,
+		contexts: contexts.map(({ meaning: _, ...context }) => context),
+	};
+}
+
+const lastReview = ({ card }: Word) => card?.lastReviewAt?.getTime() ?? 0;
+
 export function countDue(now = Date.now()): Promise<number> {
 	return db.words.where('dueAt').belowOrEqual(now).and(isReviewed).count();
 }

@@ -756,6 +756,22 @@ rt {
 	width: min(260px, 100%);
 }
 
+.backup {
+	margin-top: 32px;
+}
+
+.backup h2 {
+	font-size: 18px;
+}
+
+.backup-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 8px;
+}
+
 .table-area {
 	overflow-x: auto;
 	border: 1px solid var(--line);

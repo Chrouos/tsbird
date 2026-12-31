@@ -9,6 +9,7 @@ A reader looks through saved words, corrects a meaning, deletes words, and expor
 - `dictionary-edit` replaces a meaning, for the quiz too.
 - `dictionary-delete` removes a word and can undo it.
 - `dictionary-export` downloads a CSV file.
+- `dictionary-backup` downloads everything and restores it, also into an empty dictionary.
 - `dictionary-panel` shows the words next to the page.
 
 ## How to get to it (user POV)
@@ -89,6 +90,31 @@ const { readFile } = await import('node:fs/promises');
 const csv = await readFile(file, 'utf8');
 for (const text of ['conduct', '執行', 'meticulous', 'reluctant']) assert(csv.includes(text), text);
 return csv;
+```
+
+- **Backup and restore.** Download a backup, delete every word, and restore it. Words and progress are as before. A damaged file changes nothing.
+
+```js
+const { dictionary } = state;
+const before = await words();
+const waiting = dictionary.waitForEvent('download');
+await dictionary.getByRole('button', { name: '下載備份' }).click();
+const file = `${evidence}/backup.json`;
+await (await waiting).saveAs(file);
+for (const { term } of before) await dictionary.getByRole('button', { name: `刪除「${term}」` }).click();
+await dictionary.getByText('字典還是空的').waitFor();
+assert.equal((await words()).length, 0);
+await dictionary.getByLabel('備份檔').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"words":[]}') });
+await dictionary.getByText('字典沒有更動').waitFor();
+await shot(dictionary, 'dictionary-backup-refused');
+const choosing = dictionary.waitForEvent('filechooser');
+await dictionary.getByRole('button', { name: '從備份還原' }).click();
+await (await choosing).setFiles(file);
+await dictionary.getByText('新增 3 個單字').waitFor();
+await dictionary.getByText('3 個項目').waitFor();
+// As JSON, because a file does not keep fields that are undefined.
+assert.equal(JSON.stringify(await words()), JSON.stringify(before));
+return shot(dictionary, 'dictionary-restored');
 ```
 
 - **Side panel.** The narrow list has the two words still being learned.
