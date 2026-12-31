@@ -50,6 +50,8 @@ export class PageTranslation {
 	#running = 0;
 	#concurrency = CONCURRENCY;
 	#rescan: number | undefined;
+	/** New text that has to stay the same until the next scan, because it may still be growing. */
+	#unsettled = new Map<Element, string>();
 	#near = new IntersectionObserver((changes) => this.#onNear(changes), { rootMargin: AHEAD });
 	#changes = new MutationObserver((records) => {
 		const isOwn = records.every(
@@ -57,9 +59,7 @@ export class PageTranslation {
 				addedNodes.length + removedNodes.length > 0 &&
 				[...addedNodes, ...removedNodes].every((node) => node.nodeName.toLowerCase() === TAG),
 		);
-		if (isOwn) return;
-		window.clearTimeout(this.#rescan);
-		this.#rescan = window.setTimeout(() => this.#scan(), RESCAN_MS);
+		if (!isOwn) this.#scanLater();
 	});
 
 	constructor() {
@@ -91,13 +91,15 @@ export class PageTranslation {
 	start() {
 		if (this.#active) return;
 		this.#active = true;
-		this.#scan();
+		this.#scan({ settled: true });
 		this.#changes.observe(document.body, { childList: true, subtree: true, characterData: true });
 	}
 
 	stop() {
 		this.#active = false;
 		window.clearTimeout(this.#rescan);
+		this.#rescan = undefined;
+		this.#unsettled.clear();
 		this.#changes.disconnect();
 		this.#near.disconnect();
 		this.#queue.clear();
@@ -125,8 +127,17 @@ export class PageTranslation {
 		this.#enqueue(block);
 	}
 
-	#scan() {
+	/** Not postponed by further changes, because some pages never stop changing. */
+	#scanLater() {
+		this.#rescan ??= window.setTimeout(() => {
+			this.#rescan = undefined;
+			this.#scan();
+		}, RESCAN_MS);
+	}
+
+	#scan({ settled = false } = {}) {
 		if (!this.#active) return;
+		const unsettled = new Map<Element, string>();
 		for (const [block, { host }] of this.#entries) {
 			if (block.isConnected) continue;
 			host?.remove();
@@ -139,11 +150,17 @@ export class PageTranslation {
 			// Also when the page removed the translation: adding it again could go on forever.
 			if (known?.text === text) continue;
 			if (!isEnglishProse(text, /^H[1-6]$/.test(block.tagName) ? 1 : undefined)) continue;
+			if (!settled && this.#unsettled.get(block) !== text) {
+				unsettled.set(block, text);
+				continue;
+			}
 			known?.host?.remove();
 			this.#entries.set(block, { text, host: null });
 			this.#near.unobserve(block);
 			this.#near.observe(block);
 		}
+		this.#unsettled = unsettled;
+		if (unsettled.size > 0) this.#scanLater();
 	}
 
 	#onNear(changes: IntersectionObserverEntry[]) {

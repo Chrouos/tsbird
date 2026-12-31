@@ -50,6 +50,31 @@ await article.locator('#added tsbird-translation[data-state="done"]').waitFor();
 return shot(article, 'page-later-text');
 ```
 
+- **A page that never stops changing.** With a counter and a growing paragraph on the page, new text is still translated. The growing one waits until it rests.
+
+```js
+await article.evaluate(() => {
+	const counter = document.createElement('div');
+	const growing = document.createElement('p');
+	growing.id = 'growing';
+	document.body.append(counter, growing);
+	let count = 0;
+	window.ticking = setInterval(() => {
+		counter.textContent = String(count++);
+		growing.textContent = `The visitors slowly counted ${count} old books.`;
+	}, 100);
+	const late = document.createElement('p');
+	late.id = 'late';
+	late.textContent = 'The new visitors waited outside in the rain.';
+	document.querySelector('h1').after(late);
+});
+await article.locator('#late tsbird-translation[data-state="done"]').waitFor();
+assert.equal(await article.locator('#growing tsbird-translation').count(), 0);
+await article.evaluate(() => clearInterval(window.ticking));
+await article.locator('#growing tsbird-translation[data-state="done"]').waitFor();
+return shot(article, 'page-never-rests');
+```
+
 - **Turn off.** Press 恢復原文. No translation is left.
 
 ```js
