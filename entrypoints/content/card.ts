@@ -9,6 +9,9 @@ import { NO_VOICE_TEXT, speak } from './speech';
 /** Trying the same text again would give the same answer. */
 const FINAL_ERRORS: LookupError[] = ['too-long', 'no-translation'];
 
+/** A longer text is something to read, not a word to learn. */
+const MAX_TERM_LENGTH = 40;
+
 /**
  * Shows the translation of one selection. Each card writes only to its own
  * elements, so a late reply can never appear in a newer card.
@@ -23,6 +26,7 @@ export function createCard({
 	failure?: LookupError;
 	onClose: () => void;
 }): HTMLElement {
+	const isPassage = lookup.text.length > MAX_TERM_LENGTH;
 	const body = element('div', { className: 'card-body' });
 	body.setAttribute('aria-live', 'polite');
 	const footer = element('div', { className: 'card-footer' });
@@ -91,7 +95,8 @@ export function createCard({
 			}
 			nodes.push(list);
 		}
-		if (example) {
+		// Around a passage, the sentence would mostly repeat it.
+		if (example && !isPassage) {
 			nodes.push(example.element);
 			example.translate();
 		}
@@ -172,7 +177,7 @@ export function createCard({
 
 	const card = element(
 		'div',
-		{ className: 'card' },
+		{ className: isPassage ? 'card passage' : 'card' },
 		element(
 			'div',
 			{ className: 'card-header' },

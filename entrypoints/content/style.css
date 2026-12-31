@@ -269,6 +269,10 @@ svg {
 	flex-direction: column;
 	width: min(380px, calc(100vw - 16px));
 	max-height: min(480px, calc(100vh - 16px));
+	border-radius: 14px;
+	box-shadow:
+		0 1px 3px rgb(0 0 0 / 0.1),
+		0 12px 32px rgb(0 0 0 / 0.2);
 }
 
 .card:focus {
@@ -279,17 +283,38 @@ svg {
 	display: flex;
 	align-items: flex-start;
 	gap: 2px;
-	padding: 12px 8px 0 18px;
+	padding: 14px 10px 0 18px;
+}
+
+.card-header .icon-button,
+.example .icon-button {
+	color: var(--muted);
+}
+
+.card-header .icon-button {
+	margin-top: -2px;
+}
+
+.card .icon-button:hover {
+	color: var(--ink);
 }
 
 .term {
 	flex: 1;
 	min-width: 0;
-	max-height: 104px;
-	overflow: auto;
 	overflow-wrap: anywhere;
-	padding-top: 2px;
 	font: 600 21px/1.35 var(--ui);
+}
+
+/* The page still shows the whole passage, so two lines are enough to recognise it. */
+.passage .term {
+	display: -webkit-box;
+	overflow: hidden;
+	margin-top: 3px;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	color: var(--muted);
+	font: 13px/1.55 var(--ui);
 }
 
 .card-body {
@@ -297,6 +322,8 @@ svg {
 	min-height: 0;
 	overflow: auto;
 	padding: 2px 18px 16px;
+	scrollbar-color: var(--line) transparent;
+	scrollbar-width: thin;
 }
 
 .translation {
@@ -304,6 +331,13 @@ svg {
 	font-size: 18px;
 	font-weight: 600;
 	overflow-wrap: anywhere;
+}
+
+.passage .translation {
+	margin-top: 8px;
+	font-size: 17px;
+	font-weight: 400;
+	line-height: 1.75;
 }
 
 .senses {
@@ -319,18 +353,26 @@ svg {
 }
 
 .example {
+	position: relative;
 	margin-top: 14px;
-	padding-left: 12px;
-	border-left: 3px solid var(--line);
+	padding: 10px 40px 10px 12px;
+	border-radius: 8px;
+	background: color-mix(in srgb, var(--hover) 60%, transparent);
 	overflow-wrap: anywhere;
 }
 
+.example b {
+	font-weight: 600;
+	text-decoration: underline 2px var(--accent);
+	text-underline-offset: 3px;
+}
+
 .example .icon-button {
-	display: inline-grid;
+	position: absolute;
+	top: 9px;
+	right: 8px;
 	width: 24px;
 	min-height: 24px;
-	margin-left: 2px;
-	vertical-align: middle;
 }
 
 .example svg {
@@ -361,8 +403,7 @@ svg {
 	align-items: center;
 	justify-content: flex-end;
 	gap: 8px;
-	padding: 12px 18px;
-	border-top: 1px solid var(--line);
+	padding: 0 18px 16px;
 }
 
 .card-footer[hidden] {
